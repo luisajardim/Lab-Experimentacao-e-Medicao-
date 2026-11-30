@@ -265,8 +265,11 @@ com as ferramentas.
 \textbf{Externa.} Os resultados valem para o Windows 11 em NTFS com o Defender ativo, três máquinas
 de estudantes, projetos pequenos e médios e as versões de novembro de 2026. Não se estendem a
 Linux, a \textit{runners} de CI, ao Dev Drive nem a monorepos. O registry local elimina a latência de
-rede, o que pode reduzir a vantagem de quem paraleliza downloads, e uma rodada contra o registry
-público confere a ordem de grandeza.
+rede e disputa CPU e disco com a instalação. Uma rodada com 36 instalações do React + Vite contra o
+registry público, nos cenários a frio e CI, manteve a ordem dos seis gerenciadores nos dois
+cenários e a mesma árvore instalada. No cenário a frio, porém, o registry público foi mais rápido
+para cinco dos seis, e a vantagem do pnpm sobre o npm subiu de 2,6$\times$ para 4,5$\times$: nesse
+cenário, o Verdaccio é um gargalo, e os ganhos de quem paraleliza downloads estão subestimados.
 
 \section{Reaproveitamento dos Laboratórios}
 \label{sec:reaproveitamento}
