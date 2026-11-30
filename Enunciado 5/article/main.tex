@@ -149,9 +149,16 @@ apenas a carga que ele processa.
 
 \subsection{Instrumentação}
 
-Um coletor próprio em Python monta um diretório limpo com o projeto, prepara o cenário, executa e
-mede a instalação, calcula o disco, roda o build e grava uma linha por instalação. A retomada após
-interrupção não duplica medições. O tempo de relógio é a métrica principal. CPU e RAM vêm de
+Um coletor próprio em Python executa cada instalação em cinco passos: (i) copia o projeto para um
+diretório limpo, com o lockfile do tratamento quando o cenário o prevê; (ii) apaga o cache do
+gerenciador e, nos cenários com cache, faz uma instalação preparatória para enchê-lo; (iii) executa
+e mede a instalação; (iv) mede o disco do projeto e do cache; e (v) roda o build do projeto e grava
+uma linha no conjunto de dados. Os comandos seguem o uso em CI: \texttt{npm ci} com lockfile,
+\texttt{install --frozen-lockfile} ou \texttt{--immutable} nos demais, e o npm com
+\texttt{--no-audit --no-fund}. O build (\texttt{vite build}, \texttt{next build --webpack} e um
+script de verificação na API) comprova que a instalação produziu um projeto que compila. Instalações
+que falham ou passam do tempo-limite permanecem nos dados e são contadas à parte, e a retomada após
+uma interrupção não duplica medições. O tempo de relógio é a métrica principal. CPU e RAM vêm de
 amostragem da árvore de processos a cada 50~ms e são métricas secundárias, pois subestimam processos
 curtos. A pegada em disco soma os artefatos do projeto e o cache, contando cada inode uma vez para
 não duplicar arquivos ligados por \textit{hard link}.
@@ -162,12 +169,20 @@ tem um cache isolado, apagado antes de cada instalação. Antes de coletar, o co
 de cada ferramenta e pergunta a cada gerenciador onde fica o cache e qual registry será usado,
 abortando se houver divergência. Essa checagem foi criada depois que o piloto revelou que o pnpm 12
 ignorava em silêncio a configuração recebida; as linhas afetadas foram descartadas e recoletadas.
+O armazenamento do Verdaccio, com 249 pacotes, foi preenchido uma única vez e distribuído às outras
+duas máquinas com conferência de SHA-256, para que a instalação sem lockfile resolvesse a mesma
+árvore em todas.
 
 \subsection{Operação}
 
-A coleta segue um protocolo único nas três máquinas, com ambiente portátil de versões fixadas, apps
-fechados, Windows Update pausado e Defender no padrão. As especificações de cada máquina são
-registradas antes da coleta (Tabela~\ref{tab:maquinas}).
+A coleta segue um protocolo único nas três máquinas. Um script em PowerShell monta um ambiente
+portátil numa pasta só, com Node, npm, pnpm, Yarn Classic, Bun e Python em versões fixadas e
+conferidas por SHA-256, sem instalar nada no sistema; os caches de todas as ferramentas ficam dentro
+dessa pasta, apagada ao final. Antes de coletar, a máquina fica na tomada, com a suspensão desligada,
+o perfil de alto desempenho, os aplicativos fechados, o Windows Update pausado, o WSL desligado e o
+Defender no padrão. As especificações de cada máquina são registradas antes da coleta
+(Tabela~\ref{tab:maquinas}). Cada máquina levou de 4 a 5,5 horas para as 722 instalações, entre 23 e
+25 de novembro de 2026.
 
 \begin{table}[ht]
 \centering
@@ -184,6 +199,13 @@ registradas antes da coleta (Tabela~\ref{tab:maquinas}).
 \bottomrule
 \end{tabularx}
 \end{table}
+
+Ao final, um validador junta as três coletas e confere o desenho completo, as versões, o registry
+e as falhas, registrando sem remover as medições extremas e as pausas. O conjunto final, com 2.166
+linhas, é congelado com um manifesto SHA-256, e todas as instalações terminaram sem erro e com build
+válido. O código, os dados, o protocolo e um \textit{dashboard} interativo com as análises estão
+disponíveis no repositório do grupo\footnote{\url{https://github.com/luisajardim/Lab-Experimentacao-e-Medicao-}
+(pasta \texttt{Enunciado 5}).} e publicados na web\footnote{\url{https://experimentacao-lab05-gerenciadores.streamlit.app}}.
 
 Em paralelo, a série histórica de downloads dos gerenciadores é coletada na API pública do npm, com
 no máximo uma requisição por segundo. \pendente{Luísa, T15}{Período e pacotes da série.}
@@ -274,7 +296,36 @@ cenário, o Verdaccio é um gargalo, e os ganhos de quem paraleliza downloads es
 \section{Reaproveitamento dos Laboratórios}
 \label{sec:reaproveitamento}
 
-\pendente{Bernardo, T22a}{O que veio dos Labs 01 a 04 e o que foi feito de novo.}
+O estudo reaproveita métodos e ferramentas dos quatro laboratórios anteriores da disciplina
+(Tabela~\ref{tab:reaproveitamento}).
+
+\begin{table}[!ht]
+\centering
+\caption{O que veio dos laboratórios anteriores}
+\label{tab:reaproveitamento}
+\small
+\begin{tabularx}{\textwidth}{@{}lYY@{}}
+\toprule
+\textbf{Lab} & \textbf{O que voltou} & \textbf{Onde aparece} \\
+\midrule
+Lab01 & Coleta automatizada em API pública, com limite de requisições e cache local; quadro Kanban
+no GitHub Projects & Série de downloads da RQ4; organização do trabalho em sprints e
+\textit{issues} \\
+Lab02 & Desenho com tratamentos, aleatorização e repetição & Desenho fatorial em blocos com ordem
+sorteada (Seção~\ref{sec:metodo}) \\
+Lab03 & Métricas DORA: a instalação é uma etapa do \textit{lead time} do pipeline; geração do
+artigo em \LaTeX{} com TinyTeX & Tradução do impacto em horas de CI (Seção~\ref{sec:impacto}); este
+documento \\
+Lab04 & Escolha de teste não paramétrico, simulação de poder, \textit{bootstrap}, conferência por
+SHA-256 e \textit{dashboard} publicado & Análise, número de repetições e \textit{dashboard} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Foi feito de novo neste estudo: o registry local com armazenamento compartilhado entre as máquinas;
+a medição de CPU, memória e disco com cada inode contado uma vez; a checagem de configuração antes
+de coletar, criada a partir de uma falha real do piloto; o confronto entre a promessa do fabricante
+e uma medição independente; e a rodada de verificação contra o registry público.
 
 \section{Conclusão e Trabalhos Futuros}
 \label{sec:conclusao}
