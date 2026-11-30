@@ -232,7 +232,62 @@ do efeito e na consistência entre os blocos.
 
 \pendente{Pedro, T22c}{RQ1 a RQ3: descritiva, testes, efeito e figuras.}
 
-\pendente{Bernardo, T14}{RQ2: análise da aba Yarn $\times$ Yarn.}
+\subsection{RQ2: as variantes do Yarn}
+\label{sec:rq2}
+
+O teste de Friedman rejeita a igualdade das três variantes do Yarn nas 12 combinações de projeto e
+cenário, e 30 dos 36 pares do \textit{post-hoc} têm efeito grande pelo $\delta$ de Cliff. Só dois
+pares não diferem depois da correção de Holm, ambos entre os dois modos do Berry: o Next.js na
+reinstalação e o React + Vite a frio. A Tabela~\ref{tab:rq2} mostra as medianas.
+
+\begin{table}[!ht]
+\centering
+\caption{Mediana do tempo de instalação (s) das variantes do Yarn nas três máquinas; em negrito, a
+mais rápida de cada linha}
+\label{tab:rq2}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Projeto} & \textbf{Cenário} & \textbf{Classic} & \textbf{Berry \textit{node-modules}} &
+\textbf{Berry PnP} \\
+\midrule
+\texttt{express-api} & \texttt{cold} & \textbf{2,03} & 4,81 & 4,31 \\
+\texttt{express-api} & \texttt{ci} & \textbf{1,74} & 4,44 & 3,99 \\
+\texttt{express-api} & \texttt{warm-cache} & 0,56 & 0,87 & \textbf{0,48} \\
+\texttt{express-api} & \texttt{reinstall} & \textbf{0,23} & 0,50 & 0,46 \\
+\texttt{react-vite} & \texttt{cold} & 15,16 & 9,02 & \textbf{8,15} \\
+\texttt{react-vite} & \texttt{ci} & 13,12 & 5,46 & \textbf{5,29} \\
+\texttt{react-vite} & \texttt{warm-cache} & \textbf{0,82} & 1,71 & 1,34 \\
+\texttt{react-vite} & \texttt{reinstall} & \textbf{0,23} & 0,68 & 0,60 \\
+\texttt{next-app} & \texttt{cold} & 37,62 & 33,36 & \textbf{14,94} \\
+\texttt{next-app} & \texttt{ci} & 33,53 & 27,15 & \textbf{8,36} \\
+\texttt{next-app} & \texttt{warm-cache} & 4,49 & 19,23 & \textbf{1,68} \\
+\texttt{next-app} & \texttt{reinstall} & \textbf{0,23} & 0,96 & 0,94 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Não há uma variante mais rápida em geral. O Classic vence em seis células: as três reinstalações, a
+API Express a frio e em CI e o React + Vite com cache. Na reinstalação, ele leva 0,23~s nos três
+projetos, contra 0,46 a 0,96~s do Berry, porque confere o arquivo de integridade e encerra,
+enquanto o Berry repassa as etapas de resolução, busca e ligação; a diferença é significativa, mas
+fica abaixo de um segundo. O PnP vence nas outras seis, e a vantagem cresce com o tamanho do
+projeto: no Next.js em CI, ele leva 8,4~s, contra 27,2~s do Berry com \texttt{node\_modules} e
+33,5~s do Classic. O Berry com \texttt{node\_modules} não vence em nenhuma célula. A maior diferença
+entre os dois modos do Berry está no Next.js com cache: 19,2~s com \texttt{node\_modules} contra
+1,7~s com PnP (11,5$\times$). Mesmo com o cache cheio, o primeiro precisa extrair cerca de 10.650
+arquivos para o projeto, enquanto o PnP lê os pacotes direto dos arquivos compactados do cache. A
+variante mais rápida é a mesma nas três máquinas em 9 das 12 células.
+
+O PnP também economiza arquivos e disco no projeto. Depois do cenário CI, ele cria de 2 a 679
+arquivos, contra 681 a 10.657 das variantes com \texttt{node\_modules}, e ocupa de 15\% a 80\% menos
+espaço no projeto que o Berry com \texttt{node\_modules}. Na pegada total, o Classic é o mais
+pesado: o cache dele ocupa 1.670~MB no React + Vite, contra 106~MB do Berry. O Classic baixa para o
+cache os pacotes opcionais de todas as plataformas (binários nativos para Linux, macOS, AIX e
+outras) e instala no projeto só o da plataforma atual; apenas os binários nativos do TypeScript~7
+somam cerca de 716~MB, o que foi reproduzido fora da coleta. As 360 instalações de cada variante
+compilaram, com o build ajustado para o PnP aplicado aos seis tratamentos. Em memória, métrica
+secundária, o Berry chegou a 2,9~GB de pico no Next.js, contra 0,24~GB do Classic.
 
 \pendente{Luísa, T16}{RQ4: adoção $\times$ desempenho.}
 
