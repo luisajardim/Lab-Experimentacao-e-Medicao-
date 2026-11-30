@@ -248,7 +248,27 @@ class Collector:
                     shutil.copytree(item, target, dirs_exist_ok=True)
                 else:
                     shutil.copy2(item, target)
+                    if item.name in LOCKFILE_NAMES:
+                        self.point_lockfile_to_registry(target)
         return dst
+
+    def point_lockfile_to_registry(self, lockfile: Path) -> None:
+        """Troca as URLs do Verdaccio gravadas no lockfile pelas do registry da coleta (T19, #116).
+
+        Os lockfiles do npm, do Bun e do Yarn Classic gravam a URL de cada tarball
+        (`http://localhost:4873/...`) e baixam dela, ignorando o registry configurado: sem isto,
+        o cenário `ci` com `--registry public` continuaria baixando do Verdaccio. O caminho do
+        tarball é o mesmo nos dois registries e o hash de integridade não muda. Só a cópia na
+        pasta de trabalho é alterada; o lockfile de `projects/` fica como está.
+        """
+        import registry as registry_mod  # T02 (#97)
+
+        url = registry_mod.registry_url(self.registry)
+        if url == registry_mod.LOCAL_URL:
+            return
+        text = lockfile.read_text(encoding="utf-8")
+        if registry_mod.LOCAL_URL in text:
+            lockfile.write_text(text.replace(registry_mod.LOCAL_URL, url), encoding="utf-8")
 
     def remove_artifacts(self, project_dir: Path) -> None:
         for rel in INSTALL_ARTIFACTS:

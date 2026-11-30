@@ -82,3 +82,14 @@ def test_load_runs_ignora_piloto_por_padrao(df, tmp_path):
 def test_load_runs_empty_dir_returns_typed_empty_frame(tmp_path):
     empty = schema.load_runs(tmp_path)
     assert empty.empty and tuple(empty.columns) == schema.COLUMN_NAMES
+
+
+def test_load_runs_ignora_registry_real_por_padrao(df, tmp_path):
+    """T19 (#116): a checagem no registry público não entra na análise nem na validação."""
+    schema.write_runs(df, tmp_path / "maq1" / "runs.csv")
+    real = df.assign(run_id=df["run_id"] + "-r", registry="public")
+    schema.write_runs(real, tmp_path / schema.REGISTRY_REAL_DIR / "runs.csv")
+
+    assert len(schema.load_runs(tmp_path, include_warmup=True)) == len(df)
+    both = schema.load_runs(tmp_path, include_registry_real=True, include_warmup=True)
+    assert len(both) == 2 * len(df)

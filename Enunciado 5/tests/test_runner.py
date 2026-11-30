@@ -249,3 +249,28 @@ def test_setup_problem_pega_store_e_registry_errados():
                                            cache, url)
     # Prefixo parecido não conta como subpasta.
     assert runner.setup_problem("npm", "cache", "F:/lab05/work/cache/pnpm-x", cache, url)
+
+
+def test_public_registry_rewrites_lockfile_urls_only_in_workdir(tmp_path):
+    """T19 (#116): com --registry public, o lockfile copiado não pode apontar para o Verdaccio."""
+    import registry as registry_mod
+
+    projects = tmp_path / "projects"
+    lockdir = projects / "express-api" / "lockfiles" / "npm"
+    lockdir.mkdir(parents=True)
+    (projects / "express-api" / "package.json").write_text("{}", encoding="utf-8")
+    original = f'{{"resolved": "{registry_mod.LOCAL_URL}accepts/-/accepts-2.0.0.tgz"}}'
+    (lockdir / "package-lock.json").write_text(original, encoding="utf-8")
+
+    def collector(reg):
+        return runner.Collector(machine="t", projects_dir=projects, workdir=tmp_path / reg,
+                                commands=dict(COMMANDS), registry=reg, log=lambda s: None)
+
+    public = collector("public").fresh_project("express-api", "npm", with_lockfile=True)
+    text = (public / "package-lock.json").read_text(encoding="utf-8")
+    assert "localhost" not in text
+    assert f"{registry_mod.PUBLIC_URL}accepts/-/accepts-2.0.0.tgz" in text
+    assert (lockdir / "package-lock.json").read_text(encoding="utf-8") == original
+
+    local = collector("local").fresh_project("express-api", "npm", with_lockfile=True)
+    assert (local / "package-lock.json").read_text(encoding="utf-8") == original

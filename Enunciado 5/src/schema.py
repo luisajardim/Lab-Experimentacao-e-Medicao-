@@ -125,19 +125,23 @@ def write_runs(df: pd.DataFrame, path: Path) -> Path:
 
 SYNTHETIC_DIR = "synthetic"   # números inventados, só para desenvolver (T01)
 PILOT_DIR = "pilot"           # coleta piloto (T05): outros cenários e N, não entra na análise
+REGISTRY_REAL_DIR = "registry_real"   # checagem no registry público (T19): só para a E3
 
 
 def load_runs(root: Path = DATA_RAW, include_synthetic: bool = False,
-              include_pilot: bool = False, include_warmup: bool = False) -> pd.DataFrame:
+              include_pilot: bool = False, include_warmup: bool = False,
+              include_registry_real: bool = False) -> pd.DataFrame:
     """Junta os `data/raw/<maquina>/runs.csv` da coleta completa.
 
-    Por padrão ignora o CSV sintético (`synthetic/`), o piloto (`pilot/`) e as rodadas de
+    Por padrão ignora o CSV sintético (`synthetic/`), o piloto (`pilot/`), a checagem no registry
+    público (`registry_real/`, T19) e as rodadas de
     aquecimento: o piloto roda na mesma máquina de um dos blocos, com outros cenários e outro N, e
     misturá-lo à coleta duplicaria repetições. Use `include_synthetic=True` ou `include_pilot=True`
     para desenvolver antes da coleta completa.
     """
     skip = {name for name, keep in ((SYNTHETIC_DIR, include_synthetic),
-                                    (PILOT_DIR, include_pilot)) if not keep}
+                                    (PILOT_DIR, include_pilot),
+                                    (REGISTRY_REAL_DIR, include_registry_real)) if not keep}
     frames = [read_runs(path) for path in sorted(root.glob(f"*/{RUNS_FILENAME}"))
               if path.parent.name not in skip]
     if not frames:

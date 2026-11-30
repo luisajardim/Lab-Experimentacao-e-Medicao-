@@ -75,8 +75,8 @@ def _rel(path: Path) -> str:
 
 
 def machine_dirs(raw: Path = DATA_RAW) -> list[Path]:
-    """Pastas de máquina da coleta completa (sem `synthetic/` nem `pilot/`)."""
-    skip = {schema.SYNTHETIC_DIR, schema.PILOT_DIR}
+    """Pastas de máquina da coleta completa (sem `synthetic/`, `pilot/` nem `registry_real/`)."""
+    skip = {schema.SYNTHETIC_DIR, schema.PILOT_DIR, schema.REGISTRY_REAL_DIR}
     return sorted(p.parent for p in raw.glob(f"*/{RUNS_FILENAME}") if p.parent.name not in skip)
 
 
