@@ -134,13 +134,13 @@ def _vs_npm_time_reading(
         parts = []
         if not reinst.empty:
             parts.append(
-                f"no **reinstalar** dispara para {_num(reinst['speedup'].min())}×–"
-                f"{_num(reinst['speedup'].max())}× ({_range(reinst['median_manager'].min(), reinst['median_manager'].max())})"
+                f"no **reinstalar** dispara para {_xrange(reinst['speedup'].min(), reinst['speedup'].max())} "
+                f"({_range(reinst['median_manager'].min(), reinst['median_manager'].max())})"
             )
         if not slower.empty:
             parts.append(
                 f"mas perde do `npm` em {len(slower)} células de projeto menor "
-                f"({_num(slower['speedup'].min())}×–{_num(slower['speedup'].max())}×)"
+                f"({_xrange(slower['speedup'].min(), slower['speedup'].max())})"
             )
         if parts:
             lines.append(f"- **{_label('bun')} depende muito do cenário:** " + ", ".join(parts) + ".")
@@ -168,6 +168,9 @@ def _vs_npm_time_reading(
     return "\n".join(lines)
 
 
+FRAGILE_S = 0.1   # abaixo disto o speedup depende da resolução do relógio (#125, ponto 10)
+
+
 def _claims_reading(claims_df: pd.DataFrame) -> str:
     """Resumo calculado dos dados sobre as promessas do pnpm e do Bun (RQ3)."""
     if claims_df.empty:
@@ -189,6 +192,15 @@ def _claims_reading(claims_df: pd.DataFrame) -> str:
                 f"- **{_label(manager)}:** confirma ou supera o valor publicado em **{len(ok)} de "
                 f"{len(sub)} células** ({cells}); nas demais fica abaixo do benchmark Linux."
             )
+            fragile = ok[ok["median_manager"] < FRAGILE_S]
+            if not fragile.empty:
+                lines.append(
+                    f"  - Veredito **frágil** em {_join([_cell(r.project, r.scenario) for r in fragile.itertuples()])}: "
+                    f"a instalação leva menos de {_num(FRAGILE_S, 1)} s, perto da resolução do relógio, "
+                    "e o IC vai de "
+                    + _join([f"{_num(r.speedup_low)}× a {_num(r.speedup_high)}×" for r in fragile.itertuples()])
+                    + "."
+                )
     return "\n".join(lines)
 
 
@@ -204,8 +216,9 @@ def _vs_npm_disk_reading(df: pd.DataFrame, scenario: str = "ci") -> str:
         if {"pnpm", "npm", "yarn-classic"} <= set(nx.index):
             lines.append(
                 f"- **Pegada total no `Next.js` (`disk_mb + cache_mb`):** "
-                f"`pnpm` gasta **{_num(nx.loc['pnpm', 'footprint_mb'], 0)} MB** (cache de só "
-                f"{_num(nx.loc['pnpm', 'cache_mb'], 0)} MB via hard links) contra "
+                f"`pnpm` gasta **{_num(nx.loc['pnpm', 'footprint_mb'], 0)} MB** (o store é ligado ao "
+                "projeto por hard links, então quase todo o espaço já aparece no projeto e o cache "
+                f"acrescenta só {_num(nx.loc['pnpm', 'cache_mb'], 0)} MB) contra "
                 f"{_num(nx.loc['npm', 'footprint_mb'], 0)} MB do `npm` e "
                 f"{_num(nx.loc['yarn-classic', 'footprint_mb'], 0)} MB do `Yarn Classic` "
                 "(que baixa binários nativos de todas as plataformas)."
@@ -243,13 +256,14 @@ def render_tab_vs_npm(df: pd.DataFrame) -> None:
         st.plotly_chart(figures.fig_speedup_vs_control(vs_ctrl_time, log_y=True), width="stretch")
         st.caption(
             "Speedup = mediana do npm / mediana do tratamento (> 1× = mais rápido que o npm). "
-            "Barras: IC 95% por bootstrap pareado. Eixo Y em escala logarítmica."
+            "Barras: IC 95% por bootstrap pareado. Marcador cheio = diferença significativa depois "
+            "do Holm; vazado = não significativa. Eixo Y em escala logarítmica."
         )
         st.markdown(_vs_npm_time_reading(df, vs_ctrl_time, agreement))
 
     metric = st.selectbox(
         "Explorar medianas absolutas por métrica",
-        options=["wall_s", "footprint_mb", "disk_mb", "n_files", "cpu_s", "peak_rss_mb"],
+        options=["wall_s", "n_files", "cpu_s", "peak_rss_mb"],
         format_func=lambda m: figures.METRIC_LABELS.get(m, m),
         key="tab1_metric",
     )
@@ -260,6 +274,20 @@ def render_tab_vs_npm(df: pd.DataFrame) -> None:
         )
     desc = stats.describe(df, metric=metric)
     st.plotly_chart(figures.fig_metric_by_scenario(desc, metric=metric), width="stretch")
+    st.caption("Disco e arquivos por gerenciador estão na seção 3, com projeto e cache separados.")
+
+    st.markdown("##### Distribuição das medições de uma célula")
+    c_proj, c_scen = st.columns(2)
+    dist_project = c_proj.selectbox("Projeto", list(PROJECTS), format_func=lambda p: PROJECTS[p]["label"],
+                                    key="tab1_dist_project")
+    dist_scenario = c_scen.selectbox("Cenário", list(SCENARIOS),
+                                     format_func=lambda s: SCENARIOS[s]["label"], key="tab1_dist_scenario")
+    st.plotly_chart(figures.fig_distribution(df, dist_project, dist_scenario), width="stretch")
+    st.caption(
+        "Cada ponto é uma instalação. Os picos ficam no dataset e não são removidos (C2); passe o "
+        "mouse para ver de que máquina vieram. Ex.: API Express · A frio mostra os picos do npm na "
+        "máquina `luisa`."
+    )
 
     # ---------------------------------------------------------------- 2. Promessas (RQ3)
     st.markdown("#### 2. Promessas dos fabricantes × medido no Windows 11 (RQ3)")
@@ -279,6 +307,8 @@ def render_tab_vs_npm(df: pd.DataFrame) -> None:
                 for lo, hi in zip(claims_df["speedup_low"], claims_df["speedup_high"], strict=True)
             ],
             "Veredito": claims_df["status"],
+            "Observação": [f"frágil: mediana < {_num(FRAGILE_S, 1)} s" if m < FRAGILE_S else ""
+                           for m in claims_df["median_manager"]],
             "Fonte": claims_df["source"],
         })
         with st.expander("Ver tabela completa: prometido × medido"):
@@ -383,6 +413,12 @@ def _range(low: float, high: float, decimals: int = 2) -> str:
     """"de 0,46 a 0,96 s", ou "cerca de 0,23 s" quando os extremos coincidem no arredondamento."""
     a, b = _num(low, decimals), _num(high, decimals)
     return f"cerca de {a} s" if a == b else f"de {a} a {b} s"
+
+
+def _xrange(low: float, high: float, decimals: int = 1) -> str:
+    """"1,2×–3,4×", ou "cerca de 0,4×" quando os extremos coincidem no arredondamento (#125)."""
+    a, b = _num(low, decimals), _num(high, decimals)
+    return f"cerca de {a}×" if a == b else f"{a}×–{b}×"
 
 
 def _label(manager: str) -> str:
@@ -547,6 +583,11 @@ def render_tab_yarn(df: pd.DataFrame) -> None:
         format_func=lambda m: figures.METRIC_LABELS.get(m, m),
         key="tab2_metric",
     )
+    if metric in ("cpu_s", "peak_rss_mb"):
+        st.caption(
+            "Ressalva (ameaça Co1): `cpu_s` e `peak_rss_mb` são amostrados a cada 50 ms e "
+            "subestimados no Windows; use-os apenas como referência secundária."
+        )
     st.plotly_chart(figures.fig_yarn_comparison(yarn_df, metric=metric), width="stretch")
 
     st.markdown("#### Disco e arquivos: o que o PnP economiza")

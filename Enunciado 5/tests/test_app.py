@@ -101,3 +101,53 @@ def test_tab_vs_npm_claims_and_footprint_figures():
     reading = app._vs_npm_time_reading(df, vs_ctrl, agreement)
     assert "Wilcoxon" not in reading and "Holm" in reading
     assert "promessas" in " ".join(m.value.lower() for m in []) or app._claims_reading(claims)
+
+
+# --------------------------------------------------------------------------- revisão dos gráficos (#125)
+
+
+def test_distribution_shows_every_run_per_manager():
+    df = load_runs(include_synthetic=True)
+    fig = figures.fig_distribution(df, "express-api", "cold")
+    assert {t.type for t in fig.data} == {"box"}
+    assert all(t.boxpoints == "all" for t in fig.data)
+    assert {t.marker.color for t in fig.data} <= set(PALETTE.values())
+
+
+def test_speedup_marks_non_significant_as_open():
+    df = load_runs(include_synthetic=True)
+    vs = stats.compare_to_control(df, n_resamples=50)
+    fig = figures.fig_speedup_vs_control(vs, log_y=True)
+    data = [t for t in fig.data if t.y is not None and any(v is not None for v in t.y)]
+    symbols = {s for t in data for s in (t.marker.symbol if isinstance(t.marker.symbol, tuple)
+                                         else (t.marker.symbol,))}
+    assert symbols <= {"circle", "circle-open"}
+    legend = [t for t in fig.data if t.showlegend is not False]
+    assert legend and all(t.marker.symbol in (None, "circle") for t in legend)   # legenda sempre cheia
+
+
+def test_bars_have_independent_y_axes():
+    df = load_runs(include_synthetic=True)
+    fig = figures.fig_metric_by_scenario(stats.describe(df))
+    assert fig.layout.yaxis2.matches is None
+
+
+def test_claims_axis_is_not_stretched_by_slogan():
+    df = load_runs(include_synthetic=True)
+    claims = stats.compare_claims(stats.compare_to_control(df, n_resamples=50))
+    fig = figures.fig_claims_vs_measured(claims)
+    assert fig.layout.yaxis.range[1] < 3          # log10(160) ≈ 2,2; antes ia a 25
+    assert all(a.y < 3 for a in fig.layout.annotations if a.yref and a.yref.startswith("y"))
+
+
+def test_adoption_share_leaves_npm_out():
+    weekly = adoption.load_weekly()
+    if weekly.empty:
+        pytest.skip("sem séries de downloads")
+    fig = figures.fig_adoption_share(weekly)
+    assert "npm" not in {t.name for t in fig.data}
+
+
+def test_xrange_collapses_equal_ends():
+    assert app._xrange(0.41, 0.44) == "cerca de 0,4×"
+    assert app._xrange(1.2, 3.4) == "1,2×–3,4×"

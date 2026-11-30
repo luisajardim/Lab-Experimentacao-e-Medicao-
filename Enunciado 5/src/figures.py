@@ -49,7 +49,7 @@ def fig_metric_by_scenario(
         rows=1,
         cols=max(len(projects), 1),
         subplot_titles=[PROJECTS[p]["label"] for p in projects],
-        shared_yaxes=True,
+        shared_yaxes=False,   # escalas de MB a GB e de 0,2 s a 40 s: eixo próprio por projeto (#125)
         horizontal_spacing=0.06,
     )
 
@@ -88,7 +88,7 @@ def fig_metric_by_scenario(
     fig.update_yaxes(title_text=METRIC_LABELS.get(metric, metric), row=1, col=1)
     fig.update_layout(
         title=dict(
-            text=title or f"Mediana e IQR — {METRIC_LABELS.get(metric, metric)}",
+            text=title or f"Mediana e IQR — {METRIC_LABELS.get(metric, metric)} (eixo y próprio por projeto)",
             x=0.0,
             xanchor="left",
         ),
@@ -99,6 +99,13 @@ def fig_metric_by_scenario(
         margin=dict(t=95, b=50, l=65, r=25),
     )
     return fig
+
+
+def _significance_symbols(rows: pd.DataFrame) -> list[str] | str:
+    """Cheio = rejeita H₀ depois do Holm; vazado = não rejeita. Sem coluna `reject`, sempre cheio."""
+    if "reject" not in rows:
+        return "circle"
+    return ["circle" if bool(r) else "circle-open" for r in rows["reject"].fillna(False)]
 
 
 def fig_speedup_vs_control(vs_ctrl: pd.DataFrame, control: str = CONTROL,
@@ -133,8 +140,9 @@ def fig_speedup_vs_control(vs_ctrl: pd.DataFrame, control: str = CONTROL,
                     mode="markers",
                     name=MANAGERS[manager]["label"],
                     legendgroup=manager,
-                    showlegend=first,
-                    marker=dict(size=10, color=PALETTE[manager]),
+                    showlegend=False,   # a legenda vem do traço abaixo, sempre cheio
+                    marker=dict(size=10, color=PALETTE[manager], symbol=_significance_symbols(sub_m),
+                                line=dict(width=2, color=PALETTE[manager])),
                     error_y=dict(
                         type="data",
                         symmetric=False,
@@ -151,10 +159,15 @@ def fig_speedup_vs_control(vs_ctrl: pd.DataFrame, control: str = CONTROL,
                 row=1,
                 col=col,
             )
+            if first:
+                # Traço vazio só para a legenda: com marcadores vazados, o Plotly desenharia a
+                # legenda com o símbolo do primeiro ponto e o gerenciador pareceria "não significativo".
+                fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name=MANAGERS[manager]["label"],
+                                         legendgroup=manager, marker=dict(size=10, color=PALETTE[manager])),
+                              row=1, col=col)
         fig.add_hline(y=1.0, line_dash="dash", line_color="#7F8C8D", row=1, col=col)
 
-    fig.update_yaxes(title_text=f"Speedup vs. {MANAGERS[control]['label']} (×, >1 = mais rápido)",
-                     row=1, col=1)
+    fig.update_yaxes(title_text=f"Speedup vs. {MANAGERS[control]['label']} (×)", row=1, col=1)
     if log_y:
         fig.update_yaxes(type="log", tickvals=[0.25, 0.5, 1, 2, 4, 8, 16, 32],
                          ticktext=["0,25×", "0,5×", "1×", "2×", "4×", "8×", "16×", "32×"])
@@ -168,6 +181,43 @@ def fig_speedup_vs_control(vs_ctrl: pd.DataFrame, control: str = CONTROL,
         height=420,
         legend=dict(orientation="h", yanchor="bottom", y=1.08, xanchor="left", x=0.0),
         margin=dict(t=95, b=50, l=65, r=25),
+    )
+    return fig
+
+
+def fig_distribution(df: pd.DataFrame, project: str, scenario: str,
+                     metric: str = "wall_s") -> go.Figure:
+    """Todas as medições de uma célula (projeto × cenário): caixa + cada instalação como ponto.
+
+    As outras figuras mostram mediana e intervalo; esta mostra a forma, os picos e se eles vêm
+    de uma máquina só (hover). Cada gerenciador tem 30 pontos (3 máquinas × 10 repetições).
+    """
+    sub = stats.valid_runs(df[(df["project"] == project) & (df["scenario"] == scenario)])
+    fig = go.Figure()
+    for manager in _manager_order(sub["manager"]):
+        rows = sub[sub["manager"] == manager]
+        fig.add_trace(go.Box(
+            y=rows[metric],
+            name=MANAGERS[manager]["label"],
+            marker=dict(color=PALETTE[manager], size=5, opacity=0.75),
+            line=dict(color=PALETTE[manager]),
+            boxpoints="all",
+            jitter=0.45,
+            pointpos=0,
+            customdata=rows[["machine", "rep"]].to_numpy(),
+            hovertemplate=(f"<b>{MANAGERS[manager]['label']}</b><br>%{{y:.2f}} s<br>"
+                           "Máquina: %{customdata[0]} · repetição %{customdata[1]}<extra></extra>"),
+        ))
+    n = int(sub.groupby("manager").size().median()) if not sub.empty else 0
+    fig.update_yaxes(title_text=METRIC_LABELS.get(metric, metric), rangemode="tozero")
+    fig.update_layout(
+        title=dict(text=f"Distribuição das medições — {PROJECTS[project]['label']} · "
+                        f"{SCENARIOS[scenario]['label']} (n = {n} por gerenciador)",
+                   x=0.0, xanchor="left"),
+        template=TEMPLATE,
+        height=420,
+        showlegend=False,
+        margin=dict(t=70, b=50, l=65, r=25),
     )
     return fig
 
@@ -306,7 +356,14 @@ def fig_adoption_share(weekly: pd.DataFrame) -> go.Figure:
     empilhada normalizada responde isso sem sofrer com as ordens de grandeza do gráfico absoluto.
     **Não é participação de mercado** — o npm vem com o Node.js e por isso quase não é baixado.
     """
-    com_share = adoption.add_share(weekly)
+    # Sem o npm: vem com o Node.js e quase não é baixado, então a fatia dele cairia de 100 % para
+    # ~6 % por um motivo que não é adoção (Co5). A aba compara só os não-npm (#125).
+    sem_npm = weekly[weekly["package"] != "npm"]
+    # Começa quando há pelo menos 2 pacotes: antes disso a única série existente teria 100 % por
+    # falta de concorrente, não por adoção.
+    ativos = sem_npm[sem_npm["downloads"] > 0].groupby("week_start")["package"].nunique()
+    inicio = ativos[ativos >= 2].index.min()
+    com_share = adoption.add_share(sem_npm[sem_npm["week_start"] >= inicio] if pd.notna(inicio) else sem_npm)
     fig = go.Figure()
     for package in [p for p in adoption.PACKAGES if p in set(com_share["package"])]:
         sub_p = com_share[com_share["package"] == package].sort_values("week_start")
@@ -327,10 +384,10 @@ def fig_adoption_share(weekly: pd.DataFrame) -> go.Figure:
                 ),
             )
         )
-    fig.update_yaxes(title_text="Participação nos 5 pacotes (%)", range=[0, 100], ticksuffix="%")
+    fig.update_yaxes(title_text="Participação nos 4 pacotes (%)", range=[0, 100], ticksuffix="%")
     fig.update_xaxes(title_text="Semana")
     fig.update_layout(
-        title=dict(text="Participação de cada pacote nos downloads da semana", x=0.0,
+        title=dict(text="Participação de cada pacote nos downloads da semana (sem o npm)", x=0.0,
                    xanchor="left"),
         template=TEMPLATE,
         height=430,
@@ -339,7 +396,7 @@ def fig_adoption_share(weekly: pd.DataFrame) -> go.Figure:
         margin=dict(t=95, b=70, l=65, r=25),
     )
     fig.add_annotation(
-        text=_fonte(" Participação entre estes 5 pacotes — não é participação de mercado."),
+        text=_fonte(" Sem o npm (vem com o Node.js). Não é participação de mercado."),
         xref="paper", yref="paper", x=0.0, y=-0.22, showarrow=False,
         font=dict(size=10, color="#7F8C8D"), xanchor="left",
     )
@@ -429,8 +486,10 @@ def fig_adoption_vs_speedup(points: pd.DataFrame, control: str = CONTROL) -> go.
     """
     fig = go.Figure()
     if not points.empty:
-        err_hi = (points["speedup_max"] - points["speedup_geo"]).clip(lower=0)
-        err_lo = (points["speedup_geo"] - points["speedup_min"]).clip(lower=0)
+        # IQR entre as células, não a amplitude: a amplitude (até 30×) dominava a figura e era
+        # lida como incerteza (#125). A amplitude continua no hover.
+        err_hi = (points["speedup_q3"] - points["speedup_geo"]).clip(lower=0)
+        err_lo = (points["speedup_geo"] - points["speedup_q1"]).clip(lower=0)
         fig.add_trace(
             go.Scatter(
                 x=points["downloads_year"],
@@ -487,7 +546,7 @@ def fig_adoption_vs_speedup(points: pd.DataFrame, control: str = CONTROL) -> go.
         margin=dict(t=85, b=95, l=75, r=45),
     )
     fig.add_annotation(
-        text=_fonte(" Desempenho: coleta própria. Barras = amplitude entre células, não IC. "
+        text=_fonte(" Desempenho: coleta própria. Barras = IQR entre as células, não IC. "
                     "Losango = tratamentos que compartilham o mesmo pacote."),
         xref="paper", yref="paper", x=0.0, y=-0.26, showarrow=False,
         font=dict(size=10, color="#7F8C8D"), xanchor="left", align="left",
@@ -606,15 +665,13 @@ def fig_claims_vs_measured(claims_df: pd.DataFrame) -> go.Figure:
 
         fig.add_hline(y=1.0, line_dash="dot", line_color=PALETTE[CONTROL], row=1, col=col)
         if manager == "bun":
-            fig.add_hline(
-                y=25.0,
-                line_dash="dot",
-                line_color=PALETTE["bun"],
-                annotation_text='Slogan Bun: "até 25×"',
-                annotation_position="top left",
-                row=1,
-                col=col,
-            )
+            # Sem `annotation_text` no add_hline: em eixo log o Plotly põe o rótulo em y=25 sem
+            # converter para log10, e o eixo esticava até 10²⁵, espremendo os dados (#125).
+            fig.add_hline(y=25.0, line_dash="dot", line_color=PALETTE["bun"], row=1, col=col)
+            axis = "y" if col == 1 else f"y{col}"
+            fig.add_annotation(text='Slogan do Bun: "até 25×"', xref=f"x{col if col > 1 else ''} domain",
+                               x=0.0, xanchor="left", yref=axis, y=np.log10(25.0), yanchor="bottom",
+                               showarrow=False, font=dict(size=10, color=PALETTE["bun"]))
         fig.update_xaxes(
             tickvals=list(range(len(scenarios))),
             ticktext=[SCENARIOS[s]["label"] for s in scenarios],
@@ -623,15 +680,12 @@ def fig_claims_vs_measured(claims_df: pd.DataFrame) -> go.Figure:
         )
 
     fig.update_yaxes(
-        title_text="Speedup vs. npm (×, escala log)",
         type="log",
+        range=[np.log10(0.2), np.log10(160)],
         tickvals=[0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128],
         ticktext=["0,25×", "0,5×", "1×", "2×", "4×", "8×", "16×", "32×", "64×", "128×"],
-        row=1,
-        col=1,
     )
-    for col_i in range(2, len(managers) + 1):
-        fig.update_yaxes(type="log", row=1, col=col_i)
+    fig.update_yaxes(title_text="Speedup vs. npm (×, escala log)", row=1, col=1)
     fig.update_layout(
         title=dict(
             text="Promessas dos fabricantes (Linux / npm 12) × speedup medido no Windows 11 (IC 95%)",

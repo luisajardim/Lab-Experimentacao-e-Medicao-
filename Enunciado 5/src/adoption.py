@@ -176,11 +176,12 @@ def overall_speedup(runs: pd.DataFrame, metric: str = "wall_s",
     """Speedup de cada gerenciador contra o controle, agregado pelas células (projeto × cenário).
 
     `speedup_geo` é a média geométrica dos speedups das células; `speedup_min` e `speedup_max` são
-    a **amplitude observada** entre elas, não um intervalo de confiança (ver o docstring do
-    módulo). `n_cells` é quantas células entraram.
+    a **amplitude observada** entre elas, e `speedup_q1`/`speedup_q3`, o IQR entre elas (usado nas
+    barras da figura, #125); nenhum é intervalo de confiança (ver o docstring do módulo).
+    `n_cells` é quantas células entraram.
     """
     vazio = pd.DataFrame(columns=["manager", "speedup_geo", "speedup_min", "speedup_max",
-                                  "n_cells"])
+                                  "speedup_q1", "speedup_q3", "n_cells"])
     if runs.empty:
         return vazio
     cells = stats.compare_to_control(runs, metric=metric, control=control)
@@ -197,6 +198,8 @@ def overall_speedup(runs: pd.DataFrame, metric: str = "wall_s",
             "speedup_geo": float(np.exp(np.log(valores).mean())),
             "speedup_min": float(valores.min()),
             "speedup_max": float(valores.max()),
+            "speedup_q1": float(valores.quantile(0.25)),
+            "speedup_q3": float(valores.quantile(0.75)),
             "n_cells": int(len(valores)),
         })
     out = pd.DataFrame(rows)
@@ -215,13 +218,14 @@ def adoption_vs_performance(runs: pd.DataFrame, daily: pd.DataFrame, metric: str
     comparável (vem com o Node.js). Na figura ele é a linha de referência.
 
     Colunas: `manager`, `label`, `package`, `package_label`, `downloads_year`, `speedup_geo`,
-    `speedup_min`, `speedup_max`, `n_cells`, `shared_package`.
+    `speedup_min`, `speedup_max`, `speedup_q1`, `speedup_q3`, `n_cells`, `shared_package`.
     """
     desempenho = overall_speedup(runs, metric=metric, control=control)
     if desempenho.empty or daily.empty:
         return pd.DataFrame(columns=["manager", "label", "package", "package_label",
                                      "downloads_year", "speedup_geo", "speedup_min",
-                                     "speedup_max", "n_cells", "shared_package"])
+                                     "speedup_max", "speedup_q1", "speedup_q3", "n_cells",
+                                     "shared_package"])
     ano = window_total(daily, year_days, until)
     compartilhado = Counter(PACKAGE_OF_MANAGER.values())
 
