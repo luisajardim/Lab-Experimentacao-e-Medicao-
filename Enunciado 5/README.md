@@ -13,6 +13,7 @@ operação (séries de downloads da API pública do npm).
 - **Protocolo de coleta:** [docs/protocolo.md](docs/protocolo.md) · **Schema dos dados:** [docs/schema.md](docs/schema.md)
 - **Downloads do npm (2º caminho):** [docs/fonte_downloads.md](docs/fonte_downloads.md)
 - **Registry local:** [docs/registry.md](docs/registry.md) · **Runner:** [docs/runner.md](docs/runner.md)
+- **Roteiro da apresentação:** [APRESENTACAO.md](APRESENTACAO.md)
 - **Ameaças à validade:** [docs/ameacas.md](docs/ameacas.md) · **Artigo SBC:** [article/](article/) → [RELATORIO.pdf](RELATORIO.pdf)
 
 ## Integrantes
