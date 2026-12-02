@@ -75,6 +75,8 @@ Cada ameaça tem uma situação:
 | E5 | Versões congeladas em nov/2026 | É um retrato datado; o npm medido é o 11.19.1, que vem com o Node 24, não o 12 | Declarada |
 | E6 | Benchmarks dos fabricantes em outro ambiente | A comparação da RQ3 confronta ordens de grandeza, não valida os números deles | Declarada |
 
+> As conclusões que estas ameaças delimitam estão em [`conclusoes.md`](conclusoes.md).
+
 ## 5. Trabalhos futuros
 
 - **Refatorar o coletor de specs (`src/specs.py`)** para registrar em `media_type` só o disco

@@ -14,6 +14,7 @@ operação (séries de downloads da API pública do npm).
 - **Downloads do npm (2º caminho):** [docs/fonte_downloads.md](docs/fonte_downloads.md)
 - **Registry local:** [docs/registry.md](docs/registry.md) · **Runner:** [docs/runner.md](docs/runner.md)
 - **Roteiro da apresentação:** [APRESENTACAO.md](APRESENTACAO.md)
+- **Conclusões e limitações:** [docs/conclusoes.md](docs/conclusoes.md)
 - **Ameaças à validade:** [docs/ameacas.md](docs/ameacas.md) · **Artigo SBC:** [article/](article/) → [RELATORIO.pdf](RELATORIO.pdf)
 
 ## Integrantes
@@ -74,7 +75,7 @@ projects/   projetos-carga + lockfiles por gerenciador (layout em projects/READM
 registry/   config do Verdaccio (storage local, não versionado)
 data/raw/   <maquina>/runs.csv + specs.json, uma pasta por bloco
 data/npm_downloads/  séries diárias/semanais de downloads + metadados da coleta (T15)
-docs/       schema, proposta, protocolo, poder, ameaças, fonte_downloads
+docs/       schema, proposta, protocolo, poder, ameaças, fonte_downloads, conclusões
 article/    artigo no template SBC (seções pendentes marcadas em vermelho, com o responsável)
 tests/      pytest
 ```

@@ -398,20 +398,34 @@ acordando no meio da medição). A validação de `src/stats.py` é feita contra
 
 ## 8. As 7 categorias da pesquisa
 
-| # | Categoria | Classificação | Justificativa |
+> **Revisada em 02/12/2026 (T21, #118), com o estudo executado.** A classificação de cada
+> categoria foi mantida; o que mudou é a justificativa, que agora descreve o que **de fato** foi
+> feito, e não o que estava planejado. Três categorias ganharam ressalvas que a execução impôs:
+> **objetivos** (explicamos o efeito, não o mecanismo), **controle** (três desvios de protocolo
+> registrados) e **nível de evidência** (a inferência vale para estas 3 máquinas). As conclusões
+> estão em [`conclusoes.md`](conclusoes.md).
+
+| # | Categoria | Classificação | Justificativa, à luz do que foi executado |
 |---|---|---|---|
-| 1 | **Natureza** | **Aplicada** | Não buscamos uma lei geral: queremos subsidiar uma decisão concreta e cotidiana ("qual gerenciador adotar neste projeto, neste sistema operacional"). O produto é uma recomendação com números, não teoria. |
-| 2 | **Objetivos** | **Explicativa** (com parte descritiva) | O caminho 1 manipula a causa (o gerenciador) e observa o efeito (tempo, disco), estabelecendo relação causal dentro do ambiente controlado. O caminho 2 é descritivo: caracteriza a adoção ao longo do tempo, sem explicar por quê. |
-| 3 | **Abordagem** | **Quantitativa** | Todas as variáveis de resposta são numéricas e medidas por instrumentação automática; a análise é estatística. Não há coleta de percepção, entrevista ou codificação qualitativa. |
-| 4 | **Procedimentos** | **Experimental** (caminho 1) + **documental / ex-post-facto** (caminho 2) | Caminho 1: tratamento manipulado, objetos submetidos a todos os tratamentos, ordem aleatorizada, repetição e blocos — experimento em sentido estrito. Caminho 2: usa dados já produzidos pela operação do registry, sobre os quais não temos controle nenhum. |
-| 5 | **Tempo** | **Transversal** (caminho 1) + **longitudinal** (caminho 2) | O experimento é um retrato de novembro/2026, com versões congeladas. A série de downloads cobre vários anos e é analisada como evolução. |
-| 6 | **Controle** | **Alto no caminho 1, nulo no caminho 2** | Caminho 1: controlamos versão, rede (registry local), máquina (bloco), carga, cenário, ordem e energia; o único fator deliberadamente livre é o tratamento. Caminho 2: observacional puro — nenhuma variável é manipulada e há confundidores óbvios (CI, bots, mirrors). |
-| 7 | **Nível de evidência** | **Alto no caminho 1 dentro do escopo; baixo no caminho 2** | O caminho 1 é um experimento controlado, aleatorizado, repetido e em blocos: dentro do escopo (3 máquinas Windows 11, 3 projetos, registry local), a evidência é forte. **Fora dele, não generaliza**: não fala de Linux, macOS, monorepos grandes ou rede real. O caminho 2 é correlacional e com construto frágil (download ≠ uso), então sustenta descrição, nunca causa. |
+| 1 | **Natureza** | **Aplicada** | Confirmada. O produto final é uma recomendação com números para uma decisão concreta ("qual gerenciador adotar neste projeto, neste sistema operacional"), não uma lei geral. A §2 de [`conclusoes.md`](conclusoes.md) é literalmente uma tabela de decisão por cenário de uso; nenhuma teoria nova foi proposta. |
+| 2 | **Objetivos** | **Explicativa quanto ao efeito, descritiva quanto ao mecanismo** | Ajustada. O caminho 1 manipulou a causa (o gerenciador) e mediu o efeito, com aleatorização e blocos: nesse sentido é explicativo, e 51 das 60 comparações contra o npm rejeitaram H₀. Mas **as explicações de *por que* cada efeito aparece não vieram do desenho** — que o Classic baixa binários opcionais de todas as plataformas, que o PnP lê os pacotes direto dos arquivos compactados, que o Berry com `node-modules` extrai ~10.650 arquivos mesmo com cache cheio: tudo isso foi descoberto **inspecionando depois**, não manipulando. São hipóteses de mecanismo plausíveis e verificadas fora da coleta, não resultados experimentais. O caminho 2 é descritivo por construção. |
+| 3 | **Abordagem** | **Quantitativa** | Confirmada, sem exceção. As 2.160 instalações medidas produziram só variáveis numéricas e nominais, por instrumentação automática (`src/runner.py`), e a análise é estatística. Não houve entrevista, percepção, questionário nem codificação qualitativa em momento algum. |
+| 4 | **Procedimentos** | **Experimental** (caminho 1) + **documental / ex-post-facto** (caminho 2) | Confirmada. Caminho 1: tratamento manipulado, os 3 projetos submetidos aos 6 tratamentos, ordem aleatorizada dentro de cada bloco, 10 repetições e 3 máquinas como blocos — experimento em sentido estrito, com desenho completo (3 × 72 células × 10, conferido em [`validacao.md`](validacao.md)). Caminho 2: 21.680 dias-pacote já produzidos pela operação do registry, sobre os quais não temos controle nenhum. |
+| 5 | **Tempo** | **Transversal** (caminho 1) + **longitudinal** (caminho 2) | Confirmada, e o recorte ficou estreito de propósito: o experimento inteiro cabe em **três dias** (23 a 25/11/2026), com as versões congeladas e idênticas nas 3 máquinas. A série de downloads cobre **de 10/01/2015 a 23/11/2026** e é analisada como evolução. Nada no estudo acompanha as mesmas unidades ao longo do tempo — o que muda entre as medições é a ordem, não a época. |
+| 6 | **Controle** | **Alto no caminho 1, com três desvios registrados; nulo no caminho 2** | Ajustada. Controlamos versão (as 7 ferramentas idênticas nas 3 máquinas), rede (Verdaccio local com o **mesmo** `registry/storage`), carga, cenário, ordem, energia e a árvore instalada (`n_files` igual nas 3 máquinas em 72 de 72 células). Mas o controle **não foi total**, e os desvios estão no registro: (a) a máquina `luisa` suspendeu por 39,7 min no meio da coleta; (b) `pedro` rodou no perfil "Legion Performance Mode", não em "Alto desempenho", e com build 26100 contra 26200 das outras; (c) a RAM livre no início variou de 0,34 GB (`luisa`) a 6,62 GB (`pedro`). Nenhum deles invalida os dados — a pausa caiu entre medições —, mas "controle alto" aqui significa *controlado e auditado*, não *uniforme*. Caminho 2: observacional puro, com confundidores óbvios (CI, bots, espelhos). |
+| 7 | **Nível de evidência** | **Alto dentro do escopo no caminho 1, limitado ao nível da máquina; baixo no caminho 2** | Ajustada. Dentro do escopo (3 máquinas Windows 11, 3 projetos, registry local), a evidência é forte: desenho completo, 2.160 instalações, nenhuma falha, efeito grande pelo δ de Cliff na maioria das comparações, e o **sentido** do resultado se repete nas 3 máquinas em 48 das 51 comparações significativas. O limite é de **pseudorreplicação** (C1 em [`ameacas.md`](ameacas.md)): as 10 repetições de uma máquina não são 10 amostras de "máquinas Windows", então **n = 3 no nível que generalizaria**, e com 3 medianas um Wilcoxon bicaudal nem chega a p < 0,25. Fora do escopo não fala nada: nem Linux, nem macOS, nem monorepo grande, nem rede real. O caminho 2 é correlacional e de construto frágil (download ≠ uso), então sustenta descrição, nunca causa. |
 
 **Um experimento sem sujeitos humanos.** Os "sujeitos" aqui são **objetos** (projetos e
 máquinas), não pessoas. Isso elimina ameaças clássicas (aprendizado, maturação, mortalidade
 experimental, efeito do experimentador sobre participantes) e dispensa consentimento, mas
-introduz outras: estado da máquina, antivírus e cache do sistema de arquivos (§10).
+introduz outras, que a execução confirmou serem as que de fato importaram: estado da máquina,
+antivírus e cache do sistema de arquivos (§10, e I1 a I7 em [`ameacas.md`](ameacas.md)).
+
+**O que a execução não mudou.** Nenhuma categoria precisou ser reclassificada. Isso não é
+trivial: significa que o desenho declarado na S01 foi o desenho executado, sem troca de método no
+meio do caminho. As mudanças que houve — ajustar o `build` por causa do PnP, descartar e recoletar
+as 30 linhas do pnpm no piloto — estão documentadas em §5.5 e §14 e não alteram a natureza do
+estudo.
 
 ---
 
