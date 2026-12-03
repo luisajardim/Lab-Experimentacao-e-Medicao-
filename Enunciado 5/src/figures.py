@@ -698,3 +698,85 @@ def fig_claims_vs_measured(claims_df: pd.DataFrame) -> go.Figure:
         margin=dict(t=100, b=55, l=70, r=25),
     )
     return fig
+
+
+# --------------------------------------------------------------------------- Impacto (T20, #117)
+
+
+def fig_impact_ci(ci_df: pd.DataFrame) -> go.Figure:
+    """Horas mensais de instalação em CI e economia em relação ao npm (barras horizontais)."""
+    ordered = ci_df.sort_values("hours_month", ascending=False)
+    fig = go.Figure(
+        go.Bar(
+            x=ordered["hours_month"],
+            y=ordered["label"],
+            orientation="h",
+            marker_color=[PALETTE[m] for m in ordered["manager"]],
+            text=[
+                f"{h:.2f} h  (US$ {c:.2f})".replace(".", ",")
+                for h, c in zip(ordered["hours_month"], ordered["cost_usd_month"], strict=True)
+            ],
+            textposition="outside",
+            cliponaxis=False,
+            customdata=ordered[["median_s", "saved_hours_month", "saved_usd_month"]].to_numpy(),
+            hovertemplate=(
+                "<b>%{y}</b><br>"
+                "Mediana por instalação: %{customdata[0]:.2f} s<br>"
+                "Horas/mês: %{x:.2f} h<br>"
+                "Economia vs. npm: %{customdata[1]:+.2f} h (US$ %{customdata[2]:+.2f})<extra></extra>"
+            ),
+        )
+    )
+    max_h = float(ordered["hours_month"].max()) if not ordered.empty else 1.0
+    fig.update_xaxes(
+        title_text="Tempo total de instalação em CI por mês (horas)",
+        range=[0, max_h * 1.28],
+    )
+    fig.update_layout(
+        title=dict(text="Tempo e custo mensal de instalação em CI (GitHub Actions)", x=0.0,
+                   xanchor="left"),
+        template=TEMPLATE,
+        height=360,
+        showlegend=False,
+        margin=dict(t=65, b=55, l=160, r=40),
+    )
+    return fig
+
+
+def fig_impact_disk(disk_df: pd.DataFrame, n_projects: int) -> go.Figure:
+    """Espaço total em disco (GB) na máquina do dev para N projetos (projeto × N + cache)."""
+    ordered = disk_df.sort_values("total_gb", ascending=False)
+    fig = go.Figure(
+        go.Bar(
+            x=ordered["total_gb"],
+            y=ordered["label"],
+            orientation="h",
+            marker_color=[PALETTE[m] for m in ordered["manager"]],
+            text=[f"{g:.2f} GB".replace(".", ",") for g in ordered["total_gb"]],
+            textposition="outside",
+            cliponaxis=False,
+            customdata=ordered[["project_mb", "cache_mb", "saved_gb_vs_ctrl"]].to_numpy(),
+            hovertemplate=(
+                "<b>%{y}</b><br>"
+                "Por projeto: %{customdata[0]:.1f} MB | Cache: %{customdata[1]:.1f} MB<br>"
+                "Total: %{x:.2f} GB (economia vs. npm: %{customdata[2]:+.2f} GB)<extra></extra>"
+            ),
+        )
+    )
+    max_g = float(ordered["total_gb"].max()) if not ordered.empty else 1.0
+    fig.update_xaxes(
+        title_text=f"Espaço ocupado na máquina do desenvolvedor ({n_projects} projetos, GB)",
+        range=[0, max_g * 1.22],
+    )
+    fig.update_layout(
+        title=dict(
+            text=f"Pegada acumulada em disco para {n_projects} projetos (projeto × {n_projects} + cache)",
+            x=0.0,
+            xanchor="left",
+        ),
+        template=TEMPLATE,
+        height=360,
+        showlegend=False,
+        margin=dict(t=65, b=55, l=160, r=40),
+    )
+    return fig

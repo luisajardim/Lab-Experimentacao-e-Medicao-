@@ -23,6 +23,7 @@ import streamlit as st  # noqa: E402
 
 import adoption  # noqa: E402
 import figures  # noqa: E402
+import impact  # noqa: E402
 import stats  # noqa: E402
 from config import (  # noqa: E402
     ALPHA,
@@ -799,20 +800,167 @@ def render_tab_adoption(df: pd.DataFrame) -> None:
 
 
 def render_tab_impact(df: pd.DataFrame) -> None:
-    """Aba 4: Impacto prático (horas e custo em CI + espaço em disco)."""
-    st.subheader("Impacto Prático (CI e Máquina do Desenvolvedor)")
-    st.info(
-        "**Aba preparada para a S03 (T20 `#117`):** "
-        "Traduzirá os speedups validados na coleta completa para horas economizadas e custo mensal "
-        "em GitHub Actions, além da pegada total em disco (`disk_mb + cache_mb`) para múltiplos projetos."
+    """Aba 4: Impacto prático — horas e custo em CI + disco na máquina do dev (T20, #117)."""
+    st.subheader("Impacto Prático: CI (Lead Time e Custo) e Disco do Desenvolvedor")
+    st.markdown(
+        "Traduz as medianas medidas para dois cenários concretos: execução recorrente em "
+        "**GitHub Actions** (conexão direta com o *lead time* de CI do Lab03) e acúmulo de "
+        "espaço em disco na máquina de desenvolvimento."
     )
-    desc_disk = stats.describe(df, metric="footprint_mb")
-    if not desc_disk.empty:
-        st.markdown("#### Prévia da Pegada Total em Disco (`disk_mb + cache_mb`, em MB)")
-        pivot = desc_disk.pivot_table(
-            index="manager", columns=["project", "scenario"], values="median"
+
+    col_p, col_s, col_r, col_d, col_n = st.columns([1.2, 1.2, 1.8, 1.0, 1.0])
+    with col_p:
+        project = st.selectbox(
+            "Projeto de referência",
+            options=list(PROJECTS),
+            index=list(PROJECTS).index(impact.DEFAULT_PROJECT),
+            format_func=lambda p: PROJECTS[p]["label"],
+            key="impact_project",
         )
-        st.dataframe(pivot.round(1), width="stretch")
+    with col_s:
+        scenario = st.selectbox(
+            "Cenário no CI",
+            options=["ci", "warm-cache", "cold"],
+            index=0,
+            format_func=lambda s: SCENARIOS[s]["label"],
+            key="impact_scenario",
+        )
+    with col_r:
+        runner_key = st.selectbox(
+            "Runner (preço/min GitHub Actions)",
+            options=list(impact.RUNNER_RATES_USD_PER_MIN),
+            format_func=lambda k: impact.RUNNER_RATES_USD_PER_MIN[k][0],
+            key="impact_runner",
+        )
+        _, rate_usd = impact.RUNNER_RATES_USD_PER_MIN[runner_key]
+    with col_d:
+        runs_day = st.number_input(
+            "Builds / dia útil",
+            min_value=1,
+            max_value=500,
+            value=impact.DEFAULT_RUNS_PER_DAY,
+            step=5,
+            key="impact_runs_day",
+        )
+    with col_n:
+        n_projects = st.number_input(
+            "Projetos no disco (dev)",
+            min_value=1,
+            max_value=50,
+            value=impact.DEFAULT_DEV_PROJECTS,
+            step=1,
+            key="impact_n_projects",
+        )
+
+    ci_df = impact.ci_impact_table(
+        df,
+        project=project,
+        scenario=scenario,
+        runs_per_day=int(runs_day),
+        days_per_month=impact.DEFAULT_WORKDAYS_PER_MONTH,
+        rate_per_min_usd=rate_usd,
+    )
+    disk_df = impact.disk_impact_table(
+        df,
+        project=project,
+        scenario="ci",
+        n_projects=int(n_projects),
+    )
+
+    if not ci_df.empty:
+        best_ci = ci_df.iloc[0]
+        pnpm_row = ci_df[ci_df["manager"] == "pnpm"].iloc[0]
+        npm_row = ci_df[ci_df["manager"] == CONTROL].iloc[0]
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric(
+            f"Mais rápido ({best_ci['label']})",
+            f"{_num(best_ci['hours_month'], 2)} h/mês",
+            delta=f"{_num(-best_ci['saved_hours_month'], 2)} h vs. npm",
+            delta_color="inverse",
+        )
+        k2.metric(
+            "pnpm × npm (horas/mês)",
+            f"{_num(pnpm_row['hours_month'], 2)} h",
+            delta=f"-{_num(pnpm_row['saved_hours_month'], 2)} h/mês",
+            delta_color="inverse",
+        )
+        k3.metric(
+            f"Economia direta ({best_ci['label']})",
+            f"US$ {_num(best_ci['saved_usd_month'], 2)}/mês",
+            delta=f"npm gasta US$ {_num(npm_row['cost_usd_month'], 2)}",
+            delta_color="off",
+        )
+        if not disk_df.empty:
+            pnpm_d = disk_df[disk_df["manager"] == "pnpm"].iloc[0]
+            classic_d = disk_df[disk_df["manager"] == "yarn-classic"].iloc[0]
+            k4.metric(
+                f"Disco ({int(n_projects)} projetos): pnpm × Classic",
+                f"{_num(pnpm_d['total_gb'], 2)} GB",
+                delta=f"Classic: {_num(classic_d['total_gb'], 2)} GB",
+                delta_color="off",
+            )
+
+    col_ci, col_disk = st.columns(2)
+    with col_ci:
+        if not ci_df.empty:
+            st.plotly_chart(figures.fig_impact_ci(ci_df), width="stretch")
+    with col_disk:
+        if not disk_df.empty:
+            st.plotly_chart(figures.fig_impact_disk(disk_df, int(n_projects)), width="stretch")
+
+    if not ci_df.empty:
+        st.markdown(
+            f"#### Estimativa detalhada — {PROJECTS[project]['label']} "
+            f"({int(runs_day)} builds/dia × {impact.DEFAULT_WORKDAYS_PER_MONTH} dias = "
+            f"{int(runs_day) * impact.DEFAULT_WORKDAYS_PER_MONTH} execuções/mês)"
+        )
+        view_ci = pd.DataFrame({
+            "Gerenciador": ci_df["label"],
+            "Mediana (s)": ci_df["median_s"].round(2),
+            "Speedup vs. npm": ci_df["speedup_vs_ctrl"].map(lambda v: f"{_num(v, 2)}×"),
+            "Horas/mês": ci_df["hours_month"].round(2),
+            "Economia vs. npm (h/mês)": ci_df["saved_hours_month"].round(2),
+            "Custo/mês (US$)": ci_df["cost_usd_month"].round(2),
+            "Economia/mês (US$)": ci_df["saved_usd_month"].round(2),
+        })
+        st.dataframe(view_ci, width="stretch", hide_index=True)
+
+    if not disk_df.empty:
+        with st.expander(f"Ver tabela de disco para {int(n_projects)} projetos ({PROJECTS[project]['label']})"):
+            view_d = pd.DataFrame({
+                "Gerenciador": disk_df["label"],
+                "Projeto (MB)": disk_df["project_mb"].round(1),
+                "Cache compartilhado (MB)": disk_df["cache_mb"].round(1),
+                f"Total {int(n_projects)} projetos (GB)": disk_df["total_gb"].round(2),
+                "Economia vs. npm (GB)": disk_df["saved_gb_vs_ctrl"].round(2),
+            })
+            st.dataframe(view_d, width="stretch", hide_index=True)
+            st.caption(
+                "Premissa conservadora: cada projeto multiplica `disk_mb` (dependências distintas). "
+                "Quando projetos compartilham versões exatas no mesmo disco, `pnpm` e `Yarn Berry` "
+                "reduzem ainda mais via *hard links* ou leitura direta dos zips."
+            )
+
+    st.caption(
+        f"Fonte de preços: [GitHub Actions Billing]({impact.GHA_SOURCE_URL}) "
+        f"(acesso em {impact.GHA_ACCESS_DATE})."
+    )
+
+    st.markdown("#### O que não dá para afirmar a partir desta estimativa")
+    st.warning(
+        "1. **Windows 11 local ≠ runner Linux de CI:** Todas as medições foram feitas em máquinas "
+        "Windows 11 (NTFS + Defender); em runners Linux (mais comuns e a US\\$ 0,006/min), o custo "
+        "por arquivo criado é menor, então a diferença absoluta em segundos muda.\n"
+        "2. **Amostra de apenas 3 projetos e 3 máquinas:** `express-api`, `react-vite` e `next-app` "
+        "são projetos pequenos/médios sem monorepos; os ganhos em código legado maior podem divergir.\n"
+        "3. **Instalação é só parte do pipeline:** Checkout, lint, testes e build continuam iguais. "
+        "Além disso, o GitHub Actions **arredonda cada job para cima no minuto inteiro**: em pipelines "
+        "curtos, economizar alguns segundos melhora o *lead time* de feedback, mas pode não reduzir "
+        "a fatura de minutos.\n"
+        "4. **Repositórios públicos e franquia incluída:** Runners padrão são gratuitos em "
+        "repositórios públicos, e planos privados têm cota mensal incluída — a economia financeira "
+        "direta só aparece acima da franquia."
+    )
 
 
 def render_tab_method() -> None:
