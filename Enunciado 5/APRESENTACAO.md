@@ -86,7 +86,39 @@ resultados e o impacto. O professor pode perguntar qualquer parte a qualquer um.
 
 ## Pedro · resultados, promessas dos fabricantes e impacto (~3,5 min) · issue #124
 
-*(a escrever pelo Pedro)*
+> *(aba **Todos × npm** — gráfico de speedup)* O resultado principal contraria a pergunta padrão: **não existe
+> um gerenciador mais rápido em tudo**. Das 12 combinações de projeto e cenário, o **pnpm vence 6, o Bun vence 3
+> e o Yarn Berry PnP vence 3**; o npm não vence nenhuma, mas ainda ganha 12 das 60 comparações pareadas contra os
+> desafiantes. O único que **nunca perde para o npm** em nenhuma das 12 células é o **pnpm**, com média
+> geométrica de **2,94×**.
+>
+> O cenário muda o ranking inteiro. O **Bun** dispara para **20× a 28×** na reinstalação (leva 20 a 30
+> milissegundos), mas na API Express a frio e com cache quente ele é **mais lento que o npm** (0,36× a 0,44×).
+> Já na aba **Yarn × Yarn** *(trocar para a aba **Yarn × Yarn**)*, o Classic é o mais lento em CI (48,4 s na
+> soma dos três projetos, +59% que o npm), porém é o mais rápido nas três reinstalações (0,23 s), porque só
+> confere integridade e sai. O **Yarn Berry PnP** brilha no projeto grande: no Next.js com cache quente vai de
+> 20,3 s no npm para **1,68 s (12,1×)**, e em CI cai de 25,1 s para **8,36 s**, porque cria só **72 arquivos**
+> em vez de mais de 10 mil — no Windows, onde o Defender escaneia cada arquivo, isso faz toda a diferença. O
+> preço foi compatibilidade: os dois front-ends exigiram ajuste de *build*, aplicado aos seis tratamentos.
+>
+> *(voltar para **Todos × npm** — gráfico **Promessas × medido**)* Confrontando com o que os fabricantes
+> anunciam em Linux: **de 24 comparações, 22 ficam abaixo** do intervalo de confiança de 95% medido no
+> Windows~11. Só **uma confirma** (Bun na reinstalação da API Express: 28,4× contra ≈ 28×) e **uma supera** (pnpm
+> no Next.js com cache quente: 10,5× contra 6,4×–7,2×). Na API Express a frio e com cache quente, o Bun inverte
+> o sinal e perde do npm onde promete 13× e 21×. Ou seja: *benchmark* de fabricante em Linux não transfere
+> direto para Windows nem para projetos menores.
+>
+> *(mostrar a aba **Todos × npm** — disco, e depois abrir a aba **Impacto**)* Em **disco**, a distância é ainda
+> maior que no tempo: no React + Vite, o Yarn Classic gasta **1.763 MB** contra **93 MB** do Bun e do pnpm
+> (**19×**), porque baixa binários nativos de todas as plataformas no cache. Traduzindo para **impacto prático**
+> num fluxo de **30 builds por dia** (660 por mês) no Next.js em CI: o PnP poupa **3,08 horas/mês** (−67%) e o
+> pnpm poupa **1,56 h/mês** sem mudar o *build*. Mas o maior ganho nem vem da troca de ferramenta: habilitar
+> **cache no CI** leva o pnpm de **16,65 s para 1,93 s** (poupa 2,70 h/mês). E em dez projetos do porte do
+> Next.js no disco do dev, o PnP gasta **1,68 GB** contra **4,95 GB** do Classic.
+>
+> Fechando: para CI sem mexer no *build* ou uso geral, **pnpm** é a escolha mais segura; se o projeto aceita PnP
+> e o gargalo é projeto grande no Windows, **Yarn Berry PnP** ganha em CI e disco; e **ficar no npm** é
+> defensável se o time já usa cache e não quer o custo de migração. Obrigado!
 
 ---
 
@@ -141,3 +173,31 @@ resultados e o impacto. O professor pode perguntar qualquer parte a qualquer um.
 | Série de downloads | 21.680 dias-pacote, 10/01/2015 a 23/11/2026, coletados em 24/11/2026 |
 | RQ4 | pnpm +404% · Bun +691% · Yarn Classic +50% · npm com 6,2% da fatia e 56,8% de uso |
 | Era da ferramenta | 24,1% do download histórico do nome `bun` é de outro pacote (2013) |
+
+
+---
+
+# Parte 4 — Perguntas que podem cair no bloco do Pedro
+
+| Pergunta | Resposta curta |
+|---|---|
+| Qual gerenciador venceu? | Nenhum vence em tudo: pnpm vence 6 células, Bun 3 (as reinstalações) e Yarn Berry PnP 3 (o Next.js fora da reinstalação). O pnpm é o único que nunca perde para o npm. |
+| Por que o Bun perdeu do npm na API Express? | O projeto é pequeno (86 pacotes); em Windows 11, o custo fixo do Bun supera o ganho na resolução, levando 4,3–5,8 s contra 1,9–2,6 s do npm (0,36×–0,44×). |
+| Por que o Yarn PnP é tão rápido no Next.js? | Ele não cria `node_modules`: gera só 72 arquivos em vez de >10.300 e lê os pacotes direto dos zips do cache, evitando milhares de acessos no NTFS e no Defender. |
+| Qual o custo de adotar o PnP? | Compatibilidade: `tsc -b` e Turbopack não rodaram nos templates padrão sem `node_modules`, exigindo ajuste de build (`vite build` e `next build --webpack`) nos 6 tratamentos. |
+| As promessas de pnpm e Bun se confirmam? | Não no Windows 11: de 24 comparações contra o IC 95%, 22 ficam abaixo, 1 confirma (Bun na reinstalação da API Express: 28,4×) e 1 supera (pnpm no Next.js cache quente: 10,5×). |
+| O benchmark do fabricante é mentiroso? | Não acusamos má-fé: eles medem em Linux, em projetos maiores e contra npm 12. O achado é que números publicados não transferem direto de SO nem de porte de projeto. |
+| Onde a diferença de disco aparece mais? | No cache do Yarn Classic: 1.763 MB no React + Vite (19× mais que Bun e pnpm, 93 MB) porque baixa binários nativos de todas as plataformas (só TypeScript 7 soma ~716 MB). |
+| O ganho em CI realmente economiza dinheiro? | Poupa tempo de feedback (até 3,08 h/mês no Next.js com 660 builds), mas o GitHub Actions arredonda jobs para cima no minuto inteiro e repositórios públicos são gratuitos. |
+| O que dá mais ganho que trocar o npm? | Ligar o cache do CI: sair de `ci` (16,65 s) para `warm-cache` (1,93 s) com pnpm no Next.js reduz de 3,05 h para 0,35 h/mês (2,70 h economizadas). |
+
+| Números para lembrar (bloco do Pedro) | |
+|---|---|
+| Células vencidas (12 ao todo) | pnpm 6 · Bun 3 (`reinstall`) · Yarn Berry PnP 3 (`next-app`) · npm 0 |
+| pnpm × npm | Vence 12 de 12 · média geométrica **2,94×** (1,35× a 10,5×) |
+| Bun × npm | `reinstall`: **20,4× a 28,4×** (0,02–0,03 s) · `express-api` quente/frio: **0,36× / 0,44×** |
+| Promessas (24 pares) | **22 abaixo**, **1 confirma** (Bun Express reinst.), **1 supera** (pnpm Next.js quente) |
+| Disco no `ci` (`React + Vite`) | Bun/pnpm **93 MB** · npm 124 MB · Berry PnP 185 MB · Berry nm 199 MB · Classic **1.763 MB** (19×) |
+| Arquivos no `Next.js` (`ci`) | Yarn Berry PnP **72** arquivos vs. **10.307–10.657** nos modos `node_modules` |
+| Impacto CI (660 builds/mês, `Next.js`) | PnP **1,53 h** (−3,08 h) · pnpm **3,05 h** (−1,56 h) · npm **4,61 h** · Win US\$ 0,010/min, Lin US\$ 0,006/min |
+| Disco (10 projetos `Next.js`) | PnP **1,68 GB** · pnpm/Bun **3,38 GB** · npm **3,47 GB** · Classic **4,95 GB** |
