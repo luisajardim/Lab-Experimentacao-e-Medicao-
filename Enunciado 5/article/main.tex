@@ -34,19 +34,96 @@
 \maketitle
 
 \begin{abstract}
-  \pendente{Luísa, T22b}{Abstract, depois dos resultados.}
+  Installing dependencies is the first step of every Node.js workflow, and package managers
+  advertise speedups of up to 120$\times$ over npm. This paper reports a controlled experiment
+  comparing six package managers (npm, pnpm, Bun and three Yarn variants) across four installation
+  scenarios and three Node projects on three Windows~11 machines, with a local registry removing
+  network variation: 2.160 measured installations, all successful. There is no single fastest
+  manager --- pnpm wins 6 of the 12 project-scenario cells, Bun 3 and Yarn Berry PnP 3 --- and the
+  scenario matters more than the tool. Of 24 vendor claims, 22 fall below the measured 95\%
+  confidence interval, and two reverse sign: Bun is slower than npm exactly where it advertises
+  being 13 to 21 times faster. Disk footprint separates the managers more sharply than time, with
+  Yarn Classic taking 19$\times$ more space than Bun. A historical download series shows adoption
+  and measured speed pointing the same way, but downloads do not measure usage. Because repetitions
+  within a machine are not independent, the inference holds for these three machines.
 \end{abstract}
 
 \begin{resumo}
-  \pendente{Luísa, T22b}{Resumo, depois dos resultados.}
+  Instalar dependências é o primeiro passo de qualquer trabalho com Node.js, e os gerenciadores
+  de pacotes anunciam ganhos de até 120$\times$ sobre o npm. Este artigo relata um experimento
+  controlado que compara seis gerenciadores (npm, pnpm, Bun e três variantes do Yarn) em quatro
+  cenários de instalação e três projetos Node, em três máquinas Windows~11, com um registry local
+  retirando a rede da medição: 2.160 instalações medidas, todas bem-sucedidas. Não existe um
+  gerenciador mais rápido --- o pnpm vence 6 das 12 células de projeto e cenário, o Bun 3 e o Yarn
+  Berry PnP 3 --- e o cenário pesa mais que a ferramenta. De 24 promessas dos fabricantes, 22
+  ficam abaixo do intervalo de confiança de 95\% medido, e duas invertem de sinal: o Bun é mais
+  lento que o npm justamente onde anuncia ser 13 a 21 vezes mais rápido. A pegada em disco separa
+  os gerenciadores mais do que o tempo, com o Yarn Classic ocupando 19$\times$ o espaço do Bun. A
+  série histórica de downloads mostra adoção e velocidade apontando para o mesmo lado, mas
+  download não mede uso. Como repetições na mesma máquina não são independentes, a inferência vale
+  para estas três máquinas.
 \end{resumo}
 
 \section{Introdução}
 \label{sec:introducao}
 
-\pendente{Luísa, T22b}{Contexto, os três critérios do software (real, em operação e de alto
-impacto, com fontes e datas), as perguntas de pesquisa e as contribuições. Base:
-\texttt{docs/proposta.md}, §§2--3.}
+Todo trabalho com Node.js começa pela mesma operação: instalar dependências. Ela é repetida na
+máquina de quem desenvolve a cada troca de \textit{branch} e em cada execução de um pipeline de
+integração contínua, e é a primeira etapa do \textit{lead time} de qualquer entrega. Existem hoje
+pelo menos seis maneiras de executá-la, e os fabricantes competem explicitamente em velocidade: a
+página de \textit{benchmarks} do pnpm anuncia de 3$\times$ a 120$\times$ o desempenho do npm,
+dependendo do cenário~\cite{pnpmbench}, e o Bun anuncia ``até 25$\times$ mais rápido'' que o
+\texttt{npm install}~\cite{bunpm}. Quem decide, decide com esses números --- medidos em Linux,
+pelos próprios interessados, em projetos que não são os seus.
+
+Este estudo mede o custo dessa operação de forma independente. O objeto são seis gerenciadores de
+pacotes do ecossistema Node, escolhidos por três critérios.
+
+\textbf{Software real.} Os seis tratamentos são binários públicos, distribuídos e documentados
+pelos próprios fabricantes: npm (npm, Inc./GitHub), pnpm (OpenJS), Bun (Oven) e três variantes do
+Yarn --- o Classic 1.22 e o Berry 4 nos modos \textit{node-modules} e \textit{Plug'n'Play} (PnP).
+Nenhum é protótipo nem reimplementação do grupo.
+
+\textbf{Software em operação.} Consultando o registry npm em 16 de novembro de 2026, cinco dos seis
+tratamentos tiveram \textit{release} nas oito semanas anteriores: npm 12.2.2 (04/11/2026), pnpm
+12.21.0 (13/11/2026), Bun 1.4.4 (22/10/2026) e \texttt{@yarnpkg/cli} 4.18.1 (24/09/2026). A
+exceção é o Yarn Classic 1.22.22, sem \textit{release} desde março de 2024 e em modo de
+manutenção --- que continua sendo o segundo gerenciador mais usado do mundo. Essa distância entre
+``mantido'' e ``usado'' é parte do que o estudo investiga.
+
+\textbf{Software de alto impacto.} Na \textit{Developer Survey} 2025 do Stack Overflow, com 49.009
+respostas de 177 países coletadas entre 29/05/2025 e 23/06/2025, o npm é a segunda ferramenta mais
+usada da categoria, atrás apenas do Docker, com 56,8\% de todos os respondentes e 59,3\% dos
+profissionais; o Yarn aparece com 21,1\%, o pnpm com 13,4\% e o Bun com
+5,5\%~\cite{sosurvey2025}. Na mesma pesquisa, o Node.js é a tecnologia web mais usada, com 48,7\%.
+No State of JS 2025, o pnpm lidera as ferramentas de monorepo e o Bun aparece em terceiro entre os
+\textit{runtimes}, com 91\% de satisfação~\cite{stateofjs2025}. Para dimensionar o volume que
+passa por esses programas, nove pacotes ubíquos do registry (\texttt{semver}, \texttt{debug},
+\texttt{chalk}, \texttt{typescript}, \texttt{vite}, \texttt{react}, \texttt{lodash},
+\texttt{express} e \texttt{next}) somaram 4,22 bilhões de downloads em sete dias, em consulta de
+16/11/2026~\cite{npmdownloads}; cada um deles foi servido por um dos gerenciadores medidos aqui.
+
+A pergunta que organiza o trabalho é: \textbf{quanto tempo e quanto espaço em disco cada
+gerenciador gasta para instalar projetos Node reais no Windows~11, em cada cenário de instalação;
+as promessas de velocidade dos fabricantes se confirmam nesse ambiente; e a adoção real acompanha
+o desempenho medido?} Ela se desdobra nas quatro perguntas de pesquisa da
+Seção~\ref{sec:metodo}, respondidas por dois caminhos complementares: um experimento controlado,
+que manipula o gerenciador e mede o efeito com tudo o mais fixo, e a análise de dados de operação,
+a série histórica de downloads do registry. O experimento mede com controle, mas numa amostra
+minúscula do mundo; a série cobre o mundo e vários anos, mas é observacional. Juntos permitem
+perguntar se o gerenciador mais rápido é o mais adotado.
+
+As contribuições são quatro. (i) Uma comparação dos seis gerenciadores em quatro cenários e três
+projetos, com 2.160 instalações medidas em três máquinas Windows~11, todas concluídas sem erro e
+com \textit{build} válido, mostrando que \textbf{não existe um gerenciador mais rápido}: o cenário
+de uso decide mais que a ferramenta. (ii) Um confronto sistemático entre as promessas publicadas e
+a medição independente, em que 22 de 24 comparações ficam abaixo do anunciado e duas invertem de
+sinal, com a explicação do mecanismo. (iii) A comparação das três variantes do Yarn, isolando o
+efeito do \textit{linker} com o mesmo fabricante e o mesmo binário de entrada, que quantifica o
+ganho do PnP e o seu custo em compatibilidade. (iv) Um conjunto de artefatos reutilizáveis:
+protocolo, coletor instrumentado, \textit{dataset} congelado com manifesto SHA-256 e um
+\textit{dashboard} público, para que outra equipe possa repetir a medição no próprio ambiente ---
+que é, no fim, a principal recomendação do estudo.
 
 \section{Método}
 \label{sec:metodo}
@@ -208,7 +285,47 @@ disponíveis no repositório do grupo\footnote{\url{https://github.com/luisajard
 (pasta \texttt{Enunciado 5}).} e publicados na web\footnote{\url{https://experimentacao-lab05-gerenciadores.streamlit.app}}.
 
 Em paralelo, a série histórica de downloads dos gerenciadores é coletada na API pública do npm, com
-no máximo uma requisição por segundo. \pendente{Luísa, T15}{Período e pacotes da série.}
+no máximo uma requisição por segundo~\cite{npmdownloads}. A série cobre os pacotes
+\texttt{npm}, \texttt{pnpm}, \texttt{bun}, \texttt{yarn} e \texttt{@yarnpkg/cli} de 10 de janeiro
+de 2015, primeiro dia servido pela API, a 23 de novembro de 2026, último dia da coleta
+experimental: 21.680 dias-pacote, obtidos em 24 de novembro de 2026 e guardados em CSV. Três dos
+cinco nomes existiam no registry antes da ferramenta homônima, publicados por outros autores, e
+por isso cada dia é marcado com a informação de estar ou não na era da ferramenta; a análise usa
+só os dias posteriores ao primeiro \textit{release} de cada uma.
+
+\subsection{Hipóteses}
+
+Todas as hipóteses são bicaudais, com $\alpha = 0{,}05$, e sobre a \textbf{mediana}, porque as
+distribuições de tempo são assimétricas, com cauda à direita. Os testes rodam \textbf{por
+cenário}, já que o ranking pode mudar de um cenário para outro --- o que é parte da pergunta.
+
+Na \textbf{RQ1}, para cada gerenciador $M$ entre pnpm, Bun, Yarn Classic, Yarn Berry
+\textit{node-modules} e Yarn Berry PnP, e cada cenário $c$, $H_0$ afirma que a mediana do tempo de
+instalação de $M$ em $c$ é igual à do npm em $c$, e $H_1$ que são diferentes. São cinco comparações
+contra o controle por cenário, e não quinze pares, o que reduz a penalidade da correção múltipla. A
+mesma estrutura se repete para a pegada em disco.
+
+Na \textbf{RQ2}, para cada cenário, $H_0$ afirma que as três variantes do Yarn têm a mesma mediana
+e $H_1$ que ao menos uma difere. É a comparação mais limpa do estudo: mesmo fabricante, mesmo
+binário de entrada, mudando só a versão e o \textit{linker}.
+
+Na \textbf{RQ3}, para cada par de gerenciador e cenário, $H_0$ afirma que o \textit{speedup}
+anunciado pelo fabricante está dentro do intervalo de confiança de 95\% do \textit{speedup}
+medido, e $H_1$ que está fora. Os valores anunciados foram traduzidos para os nossos quatro
+cenários a partir de \cite{pnpmbench} e \cite{bunpm}, em acesso de 16/11/2026, e vão de
+3,2$\times$ a 120$\times$ para o pnpm e de 5,2$\times$ a 28$\times$ para o Bun. Quatro ressalvas
+foram declaradas antes de medir: os fabricantes medem em Linux, e nós em Windows~11, onde criar
+muitos arquivos custa mais; eles comparam contra o npm~12, e nós usamos o npm 11.19.1 que acompanha
+o Node~24 LTS; os projetos são outros, e o \textit{benchmark} do pnpm não inclui Bun nem Yarn; e a
+página do Bun apresenta a mesma medição como \texttt{0.21s} no gráfico e \texttt{210 s} na tabela,
+inconsistência que registramos adotando a leitura do gráfico.
+
+A \textbf{RQ4} é \textbf{descritiva, sem teste de hipótese}: são apenas cinco gerenciadores com
+série de downloads, e qualquer coeficiente de correlação com $n = 5$ seria ruído com aparência de
+resultado. Reportamos a série, a participação de cada um, o crescimento no último ano e um gráfico
+de adoção contra \textit{speedup}, com as limitações explícitas. O sucesso do \textit{build}
+também não é hipótese de desempenho: é um resultado de compatibilidade, reportado como proporção
+por gerenciador e projeto.
 
 \subsection{Análise}
 
@@ -226,6 +343,49 @@ Os pares são formados por máquina e repetição. Como repetições na mesma m�
 \cite{hurlbert1984}, os testes são interpretados como comparações \textbf{nas três máquinas
 estudadas}, e não como generalização para outras máquinas. Por isso, a discussão se apoia no tamanho
 do efeito e na consistência entre os blocos.
+
+\subsection{Classificação da pesquisa}
+
+A Tabela~\ref{tab:categorias} classifica o estudo nas sete categorias usuais de caracterização de
+pesquisa, separando os dois caminhos onde eles divergem. A classificação declarada no planejamento
+foi mantida depois da execução; o que a execução acrescentou foram as ressalvas das três últimas
+linhas.
+
+\begin{table}[!ht]
+\centering
+\caption{As sete categorias da pesquisa}
+\label{tab:categorias}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.3cm}p{3.6cm}Y@{}}
+\toprule
+\textbf{Categoria} & \textbf{Classificação} & \textbf{Justificativa} \\
+\midrule
+Natureza & Aplicada & O produto é uma recomendação com números para uma decisão concreta, não uma
+lei geral \\
+Objetivos & Explicativa quanto ao efeito, descritiva quanto ao mecanismo & A causa foi manipulada e
+o efeito medido; as explicações de \textit{por que} cada efeito aparece vieram de inspeção
+posterior, não do desenho \\
+Abordagem & Quantitativa & Só variáveis numéricas e nominais, por instrumentação automática, com
+análise estatística \\
+Procedimentos & Experimental (caminho 1) e documental (caminho 2) & Tratamento manipulado,
+aleatorização, repetição e blocos; a série de downloads já existia e não temos controle sobre ela
+\\
+Tempo & Transversal (caminho 1) e longitudinal (caminho 2) & O experimento cabe em três dias, com
+versões congeladas; a série cobre quase doze anos \\
+Controle & Alto no caminho 1, com três desvios registrados; nulo no caminho 2 & Versão, rede,
+cenário, ordem, energia e árvore instalada controlados; perfil de energia, \textit{build} do
+Windows e RAM livre inicial variaram entre as máquinas \\
+Nível de evidência & Alto dentro do escopo, limitado ao nível da máquina (caminho 1); baixo
+(caminho 2) & Desenho completo e efeitos grandes, mas $n = 3$ no nível que generalizaria; a série é
+correlacional e de construto frágil \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Os ``sujeitos'' do experimento são objetos --- projetos e máquinas ---, e não pessoas. Isso elimina
+as ameaças clássicas de aprendizado, maturação e mortalidade experimental, e dispensa
+consentimento, mas introduz outras: estado da máquina, antivírus e cache do sistema de arquivos
+(Seção~\ref{sec:ameacas}).
 
 \section{Resultados}
 \label{sec:resultados}
@@ -289,7 +449,55 @@ somam cerca de 716~MB, o que foi reproduzido fora da coleta. As 360 instalaçõe
 compilaram, com o build ajustado para o PnP aplicado aos seis tratamentos. Em memória, métrica
 secundária, o Berry chegou a 2,9~GB de pico no Next.js, contra 0,24~GB do Classic.
 
-\pendente{Luísa, T16}{RQ4: adoção $\times$ desempenho.}
+\subsection{RQ4: adoção e desempenho}
+\label{sec:rq4}
+
+A série de downloads do registry cobre 21.680 dias-pacote e permite cruzar a adoção declarada pelo
+mercado com o desempenho medido aqui (Tabela~\ref{tab:rq4}). Os dois sinais apontam para o mesmo
+lado: o pnpm é o mais rápido entre os não-npm e o mais baixado, o Bun é o segundo em velocidade e
+o que mais cresce, e o Yarn Classic, o pior em CI, é o que menos cresce.
+
+\begin{table}[!ht]
+\centering
+\caption{Adoção (downloads do pacote nos últimos 12 meses até 23/11/2026) e desempenho
+(\textit{speedup} sobre o npm, média geométrica das 12 células)}
+\label{tab:rq4}
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\textbf{Gerenciador} & \textbf{Pacote} & \textbf{Downloads (12 m)} & \textbf{Crescimento} &
+\textbf{\textit{Speedup}} \\
+\midrule
+pnpm & \texttt{pnpm} & 6.399.810.217 & +404\% & 2,94$\times$ \\
+Bun & \texttt{bun} & 121.381.287 & +691\% & 2,35$\times$ \\
+Yarn Classic & \texttt{yarn} & 468.676.874 & +50\% & 1,41$\times$ \\
+Yarn Berry (PnP) & \texttt{@yarnpkg/cli} & 3.886.850 & +92\% & 1,39$\times$ \\
+Yarn Berry (\textit{node-modules}) & \texttt{@yarnpkg/cli} & 3.886.850 & +92\% & 0,86$\times$ \\
+\midrule
+npm (controle) & \texttt{npm} & 728.653.170 & +91\% & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A leitura para aí, por três razões. A primeira é o tamanho: são cinco pontos observacionais, e as
+duas variantes do Berry compartilham o mesmo pacote, de modo que há quatro valores de adoção
+distintos. Qualquer coeficiente de correlação nesse $n$ seria ruído com aparência de resultado, e
+não há tratamento atribuído que permita falar de causa. A segunda é o construto: download não é
+uso. O npm responde por 6,2\% dos downloads da última semana da série e é, com folga, o
+gerenciador mais usado do mundo (56,8\% no Stack Overflow Survey), porque já vem com o Node.js e
+quase nunca precisa ser baixado --- por isso ele aparece na tabela separado dos demais, como
+referência, e não como um ponto comparável. A terceira é que o viés não é igual entre os
+tratamentos: o pnpm costuma ser instalado via \texttt{npm i -g pnpm}, inclusive a cada
+\textit{job} de CI; o Bun é instalado principalmente pelo instalador próprio, fora do registry; e
+o Berry é versionado dentro do projeto. A ordem dos downloads não é a ordem da adoção.
+
+Resta ainda uma explicação alternativa que os dados não descartam: o pnpm pode ser mais baixado
+por ser o padrão de ferramentas e \textit{templates} populares, e não porque alguém mediu a
+velocidade. A resposta à RQ4, portanto, é que adoção e desempenho são compatíveis nestes dados,
+sem que isso sustente qualquer afirmação causal. Um detalhe de validade dos dados reforça o
+cuidado: os nomes \texttt{bun}, \texttt{pnpm} e \texttt{yarn} já existiam no registry antes das
+ferramentas homônimas, e 24,1\% de todo o download histórico do nome \texttt{bun} pertence a outro
+pacote, que ocupava o nome desde 2013; os números acima consideram apenas a era da ferramenta.
 
 \section{Impacto}
 \label{sec:impacto}
@@ -385,8 +593,66 @@ e uma medição independente; e a rodada de verificação contra o registry púb
 \section{Conclusão e Trabalhos Futuros}
 \label{sec:conclusao}
 
-\pendente{Luísa, T21 e T22b}{Conclusões, limitações e trabalhos futuros (\texttt{docs/ameacas.md},
-§5).}
+O estudo mediu 2.160 instalações de seis gerenciadores de pacotes Node, em quatro cenários, três
+projetos e três máquinas Windows~11, e todas terminaram sem erro e com \textit{build} válido. O
+resultado principal é negativo, e contraria a forma como a pergunta costuma ser feita:
+\textbf{não existe um gerenciador mais rápido}. Nas 12 combinações de projeto e cenário, o pnpm
+vence 6, o Bun 3 e o Yarn Berry PnP 3; o npm não vence nenhuma, mas ganha 12 das 60 comparações
+contra os desafiantes. O cenário de uso pesa mais que a escolha da ferramenta: o Yarn Classic é o
+pior em CI, com 59\% a mais que o npm por volta, e o mais rápido nas três reinstalações. O pnpm é o
+único que nunca perde para o npm, com média geométrica de 2,94$\times$, e é o mais próximo de uma
+recomendação geral que estes dados sustentam --- ainda assim não é o mais rápido em metade das
+células.
+
+As promessas dos fabricantes não se confirmaram neste ambiente: de 24 comparações entre o
+\textit{speedup} anunciado e o intervalo de confiança de 95\% do medido, 22 ficaram abaixo, uma
+confirmou e uma superou. Duas invertem de sinal --- o Bun é mais lento que o npm na API Express a
+frio e com cache quente, justamente onde anuncia ser 13$\times$ e 21$\times$ mais rápido. O estudo
+não acusa má-fé, e as quatro ressalvas que explicam o padrão (Linux contra Windows, npm~12 contra
+npm 11.19.1, projetos maiores e porte diferente) estavam declaradas antes da coleta. O achado é
+sobre quem lê: \textbf{um número de \textit{benchmark} publicado não transfere de sistema
+operacional nem de porte de projeto}, e o desvio é grande o bastante para inverter o sinal da
+decisão.
+
+O achado técnico mais forte é o Yarn PnP, e o mecanismo é o número de arquivos: depois do cenário
+de CI ele cria 2 arquivos na API Express e 72 no Next.js, contra 681 a 10.657 das variantes com
+\texttt{node\_modules}, porque lê os pacotes direto dos arquivos compactados do cache. No Windows,
+onde cada arquivo criado passa pelo antivírus, é daí que vem a vantagem. O preço aparece na
+compatibilidade: os dois projetos vindos de \textit{templates} oficiais não compilaram com a
+configuração padrão, e o \textit{build} teve de ser trocado nos seis tratamentos. Em disco, a
+separação é ainda maior que em tempo --- o Yarn Classic ocupa 19$\times$ o espaço do Bun no React +
+Vite, porque baixa para o cache os pacotes opcionais de todas as plataformas. Por fim, adoção e
+desempenho apontam para o mesmo lado: o pnpm é o mais rápido entre os não-npm e o mais baixado, com
+crescimento de 404\% no último ano, e o Yarn Classic é o mais lento em CI e o que menos cresce. Mas
+são cinco pontos observacionais e download não é uso, então isso descreve, não explica.
+
+Para quem decide, a leitura prática é curta. Se o gargalo é o pipeline de CI, o PnP economiza 42\%
+por volta e o pnpm 34\% sem exigir mudança de \textit{build}; se é a primeira instalação, o pnpm;
+se é trocar de \textit{branch} o dia todo, Yarn Classic ou Bun, com a ressalva de que a diferença
+inteira cabe em meio segundo; se é disco, Bun ou pnpm. Ficar no npm é defensável, porque a troca
+custa \textit{lockfile}, CI e treino de equipe. Antes de qualquer migração, vale verificar se o
+cache do CI está sendo usado: com pnpm, sair do cenário de CI para o de cache quente reduz a volta
+de 20,0~s para 2,8~s, ganho maior do que trocar o npm pelo pnpm dentro do CI.
+
+\textbf{Limitações.} A dominante é a pseudorreplicação: as dez repetições de uma máquina não são
+dez amostras de ``máquinas Windows'', então no nível que permitiria generalizar $n = 3$, e os
+p-valores valem para estas três máquinas. O que sustenta a confiança não é o p, e sim a
+consistência --- o sentido do resultado se repete nas três máquinas em 48 das 51 comparações
+significativas --- e o tamanho do efeito. Além disso, o ambiente é Windows~11 em NTFS com o
+Defender ligado de propósito, por ser a configuração de quase todo desenvolvedor Windows, o que
+embute o custo por arquivo em tudo e é parte do resultado; o registry é local, o que elimina a
+variação de rede e também a vantagem de quem baixa em paralelo; os três projetos são pequenos ou
+médios, sem nenhum monorepo, que é exatamente onde pnpm e Yarn anunciam o maior ganho; CPU e
+memória, por serem amostradas a cada 50~ms, não sustentam conclusão sobre o Bun; e três decisões
+de método declaradas antes da coleta mudam o construto medido (npm sem auditoria, políticas de
+idade de versão desligadas e \textit{build} ajustado). O detalhamento está na
+Seção~\ref{sec:ameacas} e no repositório.
+
+\textbf{Trabalhos futuros}, em ordem do quanto mudariam as conclusões: mais máquinas, único
+caminho para sair de $n = 3$; Linux e macOS, que testam a explicação pelo custo por arquivo em vez
+de apenas estender o escopo; isolar o antivírus como fator, com pasta excluída e Dev Drive; um
+monorepo grande como quarto projeto-carga; e medir CPU e memória com contadores do sistema em vez
+de amostragem, para que o Bun possa entrar nessas métricas.
 
 \bibliographystyle{sbc}
 \bibliography{referencias}

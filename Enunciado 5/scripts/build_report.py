@@ -26,6 +26,7 @@ import sys
 import tarfile
 import tempfile
 import urllib.request
+import zipfile
 from pathlib import Path
 
 import pytinytex
@@ -37,7 +38,8 @@ OUTPUT_PDF = PROJECT_ROOT / "RELATORIO.pdf"
 MAIN = "main"
 
 TINYTEX_VERSION = "2026.09"
-TINYTEX_TARGET = Path(pytinytex.DEFAULT_TARGET_FOLDER)
+# PYTINYTEX_TINYTEX permite apontar para uma árvore TinyTeX já existente (outro disco, pendrive).
+TINYTEX_TARGET = Path(os.environ.get("PYTINYTEX_TINYTEX") or pytinytex.DEFAULT_TARGET_FOLDER)
 
 TEXMF_EXTRA = TINYTEX_TARGET / "texmf-extra"
 CTAN_ARCHIVE = "https://mirror.ctan.org/systems/texlive/tlnet/archive"
@@ -66,10 +68,10 @@ def _asset_name() -> str:
         return f"TinyTeX-1-linux-{arch}-v{TINYTEX_VERSION}.tar.xz"
     if system == "Darwin":
         return f"TinyTeX-1-darwin-v{TINYTEX_VERSION}.tar.xz"
-    raise SystemExit(
-        "Instalação automática do TinyTeX só em Linux/macOS. No Windows, rode "
-        "`uv run python -c \"import pytinytex; pytinytex.download_tinytex()\"`."
-    )
+    if system == "Windows":
+        # A release do Windows não tem a variação 1, e vem em .zip.
+        return f"TinyTeX-v{TINYTEX_VERSION}.zip"
+    raise SystemExit(f"Sistema não suportado para instalação automática do TinyTeX: {system}")
 
 
 def install_tinytex() -> None:
@@ -85,8 +87,12 @@ def install_tinytex() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         archive = Path(tmp) / name
         urllib.request.urlretrieve(url, archive)
-        with tarfile.open(archive, "r:xz") as tar:
-            tar.extractall(tmp, filter="data")
+        if name.endswith(".zip"):
+            with zipfile.ZipFile(archive) as zf:
+                zf.extractall(tmp)
+        else:
+            with tarfile.open(archive, "r:xz") as tar:
+                tar.extractall(tmp, filter="data")
         extracted = next(p for p in Path(tmp).iterdir() if p.is_dir() and "TinyTeX" in p.name)
         TINYTEX_TARGET.mkdir(parents=True, exist_ok=True)
         shutil.copytree(extracted, TINYTEX_TARGET, dirs_exist_ok=True, symlinks=True)
