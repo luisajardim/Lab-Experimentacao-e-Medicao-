@@ -390,7 +390,120 @@ consentimento, mas introduz outras: estado da máquina, antivírus e cache do si
 \section{Resultados}
 \label{sec:resultados}
 
-\pendente{Pedro, T22c}{RQ1 a RQ3: descritiva, testes, efeito e figuras.}
+As 2.160 instalações medidas nas três máquinas Windows~11 concluíram com código de saída zero e
+\textit{build} válido (\texttt{build\_ok} = 100\% nos seis tratamentos). A análise inferencial a
+seguir vale para estas três máquinas, dada a dependência entre repetições de um mesmo bloco
+(Seção~\ref{sec:ameacas}).
+
+\subsection{RQ1: todos contra o npm}
+\label{sec:rq1}
+
+Das 60 comparações pareadas contra o controle npm (5 gerenciadores $\times$ 3 projetos $\times$ 4
+cenários), 51 rejeitam $H_0$ após a correção de Holm ($\alpha = 0{,}05$): 39 são favoráveis ao
+desafiante e 12 são favoráveis ao próprio npm. Os resultados são consistentes entre os blocos: em
+48 das 51 comparações significativas, o sentido do efeito se repete nas três máquinas, e 32 atingem
+significância em cada máquina isolada. A Figura~\ref{fig:speedup} resume os \textit{speedups} com
+intervalo de confiança de 95\% por \textit{bootstrap}, e a Tabela~\ref{tab:rq1} detalha as medianas
+e a razão em relação ao npm.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\textwidth]{fig_speedup.png}
+\caption{\textit{Speedup} (mediana do npm dividida pela mediana do tratamento) com IC~95\% por
+\textit{bootstrap} pareado. Círculos vazados indicam ausência de diferença significativa após Holm.}
+\label{fig:speedup}
+\end{figure}
+
+\begin{table}[!ht]
+\centering
+\caption{Mediana do tempo de instalação (s) e \textit{speedup} sobre o npm (entre parênteses) por
+projeto e cenário; em negrito, o mais rápido de cada linha}
+\label{tab:rq1}
+\small
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+\textbf{Projeto} & \textbf{Cenário} & \textbf{npm} & \textbf{pnpm} & \textbf{Bun} &
+\textbf{Y.~Classic} & \textbf{Y.~Berry nm} & \textbf{Y.~Berry PnP} \\
+\midrule
+\texttt{express-api} & \texttt{cold}       & 2,55 & \textbf{1,47} (1,73$\times$) & 5,77 (0,44$\times$) & 2,03 (1,25$\times$) & 4,81 (0,53$\times$) & 4,31 (0,59$\times$) \\
+\texttt{express-api} & \texttt{ci}         & 1,88 & \textbf{1,40} (1,35$\times$) & 4,29 (0,44$\times$) & 1,74 (1,08$\times$) & 4,44 (0,42$\times$) & 3,99 (0,47$\times$) \\
+\texttt{express-api} & \texttt{warm-cache} & 1,06 & \textbf{0,43} (2,48$\times$) & 2,93 (0,36$\times$) & 0,56 (1,88$\times$) & 0,87 (1,22$\times$) & 0,48 (2,21$\times$) \\
+\texttt{express-api} & \texttt{reinstall}  & 0,56 & 0,10 (5,46$\times$) & \textbf{0,02} (28,4$\times$) & 0,23 (2,45$\times$) & 0,50 (1,12$\times$) & 0,46 (1,21$\times$) \\
+\texttt{react-vite}  & \texttt{cold}       & 12,30 & \textbf{4,36} (2,82$\times$) & 6,06 (2,03$\times$) & 15,16 (0,81$\times$) & 9,02 (1,36$\times$) & 8,15 (1,51$\times$) \\
+\texttt{react-vite}  & \texttt{ci}         & 3,41 & \textbf{1,96} (1,74$\times$) & 2,63 (1,30$\times$) & 13,12 (0,26$\times$) & 5,46 (0,62$\times$) & 5,29 (0,64$\times$) \\
+\texttt{react-vite}  & \texttt{warm-cache} & 2,35 & \textbf{0,44} (5,37$\times$) & 1,96 (1,20$\times$) & 0,82 (2,86$\times$) & 1,71 (1,38$\times$) & 1,34 (1,76$\times$) \\
+\texttt{react-vite}  & \texttt{reinstall}  & 0,52 & 0,19 (2,81$\times$) & \textbf{0,02} (21,0$\times$) & 0,23 (2,29$\times$) & 0,68 (0,77$\times$) & 0,60 (0,88$\times$) \\
+\texttt{next-app}    & \texttt{cold}       & 35,72 & 19,70 (1,81$\times$) & 26,10 (1,37$\times$) & 37,62 (0,95$\times$) & 33,36 (1,07$\times$) & \textbf{14,94} (2,39$\times$) \\
+\texttt{next-app}    & \texttt{ci}         & 25,14 & 16,65 (1,51$\times$) & 19,55 (1,29$\times$) & 33,53 (0,75$\times$) & 27,15 (0,93$\times$) & \textbf{8,36} (3,01$\times$) \\
+\texttt{next-app}    & \texttt{warm-cache} & 20,28 & 1,93 (10,5$\times$) & 3,32 (6,11$\times$) & 4,49 (4,52$\times$) & 19,23 (1,05$\times$) & \textbf{1,68} (12,1$\times$) \\
+\texttt{next-app}    & \texttt{reinstall}  & 0,51 & 0,08 (6,10$\times$) & \textbf{0,03} (20,4$\times$) & 0,23 (2,20$\times$) & 0,96 (0,53$\times$) & 0,94 (0,54$\times$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Não há um vencedor único: o pnpm lidera 6 das 12 células, o Bun lidera as 3 reinstalações e o Yarn
+Berry PnP lidera os três cenários principais do Next.js. O \textbf{pnpm} é o único tratamento que
+vence o npm nas 12 combinações (efeito grande de Cliff em 11 delas e médio na restante, média
+geométrica de 2,94$\times$). O \textbf{Bun} exibe o contraste mais acentuado: dispara para
+20,4$\times$ a 28,4$\times$ na reinstalação (0,02 a 0,03~s), mas perde significativamente do npm na
+API Express em CI (0,44$\times$) e com cache quente (0,36$\times$). O \textbf{Yarn Berry PnP} atinge
+o maior ganho fora da reinstalação no Next.js com cache quente (12,1$\times$, reduzindo de 20,28~s
+para 1,68~s) por não extrair os mais de 10.600 arquivos do \texttt{node\_modules}.
+
+Em espaço em disco no cenário de CI (\texttt{disk\_mb} + \texttt{cache\_mb}), as diferenças entre
+gerenciadores superam as de tempo. No Next.js, o Bun (346~MB) e o pnpm (348~MB, sendo apenas 2~MB de
+cache via \textit{hard links}) economizam cerca de 20\% frente ao npm (438~MB), enquanto o Yarn
+Berry \textit{node-modules} sobe para 727~MB e o Yarn Classic chega a 1.954~MB. No React + Vite, o
+Yarn Classic ocupa 1.763~MB contra 93~MB do Bun e do pnpm (19$\times$ mais disco), por armazenar
+binários nativos opcionais de todas as plataformas no cache.
+
+\subsection{RQ3: promessas dos fabricantes}
+\label{sec:rq3}
+
+A Figura~\ref{fig:promessas} e a Tabela~\ref{tab:rq3} confrontam os números anunciados por
+pnpm~\cite{pnpmbench} e Bun~\cite{bunpm} em Linux com o intervalo de confiança de 95\% medido no
+Windows~11. Das 24 comparações (2 fabricantes $\times$ 4 cenários $\times$ 3 projetos), 22 ficam
+abaixo da faixa ou valor anunciado, uma confirma e uma supera.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\textwidth]{fig_promessas.png}
+\caption{Promessas publicadas por pnpm e Bun (em Linux contra npm~12) confrontadas com o
+\textit{speedup} medido no Windows~11 (IC~95\% por \textit{bootstrap}).}
+\label{fig:promessas}
+\end{figure}
+
+\begin{table}[!ht]
+\centering
+\caption{Comparação entre o \textit{speedup} anunciado pelos fabricantes e o medido (IC~95\%) no Windows~11}
+\label{tab:rq3}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Gerenciador} & \textbf{Cenário} & \textbf{Anunciado} & \textbf{Medido (3 projetos)} & \textbf{Resultado (IC~95\%)} \\
+\midrule
+pnpm & \texttt{cold}       & 7,6$\times$ -- 9,7$\times$ & 1,73$\times$ -- 2,82$\times$ & 3 abaixo \\
+pnpm & \texttt{ci}         & $\approx$ 3,2$\times$      & 1,35$\times$ -- 1,74$\times$ & 3 abaixo \\
+pnpm & \texttt{warm-cache} & 6,4$\times$ -- 7,2$\times$ & 2,48$\times$ -- 10,5$\times$ & 2 abaixo, \textbf{1 supera} (Next.js) \\
+pnpm & \texttt{reinstall}  & 42$\times$ -- 120$\times$  & 2,81$\times$ -- 6,10$\times$ & 3 abaixo \\
+\midrule
+Bun  & \texttt{cold}       & $\approx$ 12,9$\times$     & 0,44$\times$ -- 2,03$\times$ & 3 abaixo (1 inverte) \\
+Bun  & \texttt{ci}         & $\approx$ 5,2$\times$      & 0,44$\times$ -- 1,30$\times$ & 3 abaixo (1 inverte) \\
+Bun  & \texttt{warm-cache} & $\approx$ 21,2$\times$     & 0,36$\times$ -- 6,11$\times$ & 3 abaixo (1 inverte) \\
+Bun  & \texttt{reinstall}  & $\approx$ 28$\times$ (até 25$\times$) & 20,4$\times$ -- 28,4$\times$ & 2 abaixo, \textbf{1 confirma} (Express) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O pnpm só supera a promessa no Next.js com cache quente (10,5$\times$, IC~[9,78; 13,45] contra
+6,4$\times$--7,2$\times$), enquanto na reinstalação atinge no máximo 6,10$\times$ frente aos
+42$\times$--120$\times$ publicados. O Bun confirma a marca de $\approx$28$\times$ apenas na
+reinstalação da API Express (28,4$\times$, IC~[4,81; 36,26]); nos demais cenários, fica distante do
+anunciado e chega a inverter o sinal na API Express a frio (0,44$\times$) e com cache quente
+(0,36$\times$). Esse desvio decorre das quatro diferenças de contexto declaradas antes da coleta
+(Linux contra Windows~11 com Defender, npm~12 contra npm~11.19.1, porte dos projetos e a
+discrepância de leitura na página do Bun) e mostra que números de \textit{benchmark} de fabricante
+não transferem diretamente entre ambientes.
 
 \subsection{RQ2: as variantes do Yarn}
 \label{sec:rq2}
@@ -502,7 +615,59 @@ pacote, que ocupava o nome desde 2013; os números acima consideram apenas a era
 \section{Impacto}
 \label{sec:impacto}
 
-\pendente{Pedro, T20 e T22c}{Horas e custo de CI, com fontes e o que não se pode afirmar.}
+Para traduzir os \textit{speedups} em impacto operacional, consideramos um fluxo de integração
+contínua com 30 \textit{builds} por dia útil (660 execuções por mês) no cenário \texttt{ci} e as
+tarifas padrão publicadas pelo GitHub Actions~\cite{ghabilling}: US\$~0,010/min em
+\textit{runners} Windows~2-\textit{core} (mesmo sistema medido) e US\$~0,006/min em Linux
+2-\textit{core}. Como a instalação integra o \textit{lead time} de entrega (Lab03), a
+Tabela~\ref{tab:impacto} compara o tempo acumulado e o custo mensal dessa etapa para o Next.js e
+para a soma dos três projetos.
+
+\begin{table}[!ht]
+\centering
+\caption{Estimativa mensal em CI (660 execuções/mês, cenário \texttt{ci}) para o Next.js e para a
+soma dos três projetos, com custo em \textit{runners} Windows (US\$~0,010/min) e Linux (US\$~0,006/min)}
+\label{tab:impacto}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Gerenciador} & \textbf{Next.js (h/mês)} & \textbf{Economia vs. npm} &
+\textbf{3 projetos (h/mês)} & \textbf{Custo Win / Lin (US\$)} \\
+\midrule
+Yarn Berry (PnP)          & \textbf{1,53~h} & \textbf{$-$3,08~h} & \textbf{3,24~h} & 1,94 / 1,17 \\
+pnpm                      & 3,05~h & $-$1,56~h & 3,67~h & 2,20 / 1,32 \\
+Bun                       & 3,58~h & $-$1,03~h & 4,85~h & 2,91 / 1,75 \\
+npm (controle)            & 4,61~h & ---     & 5,58~h & 3,35 / 2,01 \\
+Yarn Berry (\textit{nm})  & 4,98~h & $+$0,37~h & 6,79~h & 4,08 / 2,45 \\
+Yarn Classic              & 6,15~h & $+$1,54~h & 8,87~h & 5,32 / 3,19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+No projeto mais pesado (\texttt{next-app}), trocar npm por Yarn Berry PnP poupa 3,08~h de espera
+mensal em CI (redução de 67\%, ou US\$~1,85/mês em \textit{runners} Windows), enquanto o pnpm poupa
+1,56~h/mês sem exigir ajustes de \textit{build}. Ainda maior é a economia obtida ao habilitar cache
+no CI: com o pnpm no Next.js, sair de \texttt{ci} (16,65~s) para \texttt{warm-cache} (1,93~s) reduz
+as 660 execuções mensais de 3,05~h para 0,35~h (2,70~h poupadas apenas com política de cache).
+
+Na máquina de quem desenvolve, simulando dez projetos do porte do Next.js com dependências distintas
+(cálculo conservador multiplicando \texttt{disk\_mb} por dez e somando um cache compartilhado), o
+Yarn Berry PnP ocupa 1,68~GB contra 3,47~GB do npm, 3,38~GB do pnpm e do Bun, 3,75~GB do Yarn Berry
+\textit{node-modules} e 4,95~GB do Yarn Classic (3,27~GB a mais que o PnP). Em dez projetos do porte
+do React + Vite, o cache do Yarn Classic sozinho mantém o total em 2,54~GB contra 0,87--0,94~GB
+entre PnP, pnpm, Bun e npm. Quando os projetos compartilham exatamente as mesmas versões de
+pacotes no mesmo volume NTFS, os \textit{hard links} do pnpm e os arquivos compactados do Berry
+reduzem ainda mais essa pegada.
+
+\textbf{O que não dá para afirmar.} Primeiro, o experimento mediu Windows~11 local, não
+\textit{runners} Linux de CI, onde o custo de NTFS e Defender não existe e os ganhos em segundos
+podem diferir. Segundo, a amostra cobre apenas três projetos de porte pequeno a médio e nenhum
+monorepo. Terceiro, a instalação é apenas parte do \textit{job} de CI (junto de \textit{checkout},
+\textit{lint}, testes e \textit{build}), e o GitHub Actions arredonda a cobrança de cada
+\textit{job} para cima no minuto inteiro: economias de poucos segundos reduzem o \textit{lead time}
+de resposta para o time, mas nem sempre reduzem minutos faturados. Quarto, repositórios públicos
+não têm cobrança por minuto e planos privados contam com franquia mensal incluída, de modo que a
+economia financeira direta se aplica apenas a times acima da cota gratuita.
 
 \section{Ameaças à Validade}
 \label{sec:ameacas}
