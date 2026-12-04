@@ -743,8 +743,8 @@ def fig_impact_ci(ci_df: pd.DataFrame) -> go.Figure:
     return fig
 
 
-def fig_impact_disk(disk_df: pd.DataFrame, n_projects: int) -> go.Figure:
-    """Espaço total em disco (GB) na máquina do dev para N projetos (projeto × N + cache)."""
+def fig_impact_disk(disk_df: pd.DataFrame, n_projects: int, sharing: str = "same") -> go.Figure:
+    """Espaço total em disco (GB) na máquina do dev para N projetos (regra em `impact.py`)."""
     ordered = disk_df.sort_values("total_gb", ascending=False)
     fig = go.Figure(
         go.Bar(
@@ -770,7 +770,8 @@ def fig_impact_disk(disk_df: pd.DataFrame, n_projects: int) -> go.Figure:
     )
     fig.update_layout(
         title=dict(
-            text=f"Pegada acumulada em disco para {n_projects} projetos (projeto × {n_projects} + cache)",
+            text=(f"Pegada em disco de {n_projects} projetos · "
+                  + ("mesmas versões" if sharing == "same" else "versões diferentes")),
             x=0.0,
             xanchor="left",
         ),

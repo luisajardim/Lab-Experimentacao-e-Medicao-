@@ -70,7 +70,8 @@ src/        config.py (tratamentos, cenários, projetos, paleta) · schema.py (c
             specs.py (specs da máquina + checklist) · npm_downloads.py (coleta da adoção, T15)
             adoption.py (adoção × desempenho, T16)
             cli.py (uv run lab05)
-app.py      dashboard Streamlit (abas: Todos × npm · Yarn × Yarn · Adoção × desempenho · Impacto)
+app.py      dashboard Streamlit (abas: Apresentação · Todos × npm · Yarn × Yarn · Adoção × desempenho ·
+            Impacto · Método & Links)
 projects/   projetos-carga + lockfiles por gerenciador (layout em projects/README.md)
 registry/   config do Verdaccio (storage local, não versionado)
 data/raw/   <maquina>/runs.csv + specs.json, uma pasta por bloco

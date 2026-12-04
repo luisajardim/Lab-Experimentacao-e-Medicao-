@@ -406,3 +406,20 @@ def compare_claims(vs_ctrl: pd.DataFrame) -> pd.DataFrame:
 
     merged["status"] = merged.apply(_verdict, axis=1)
     return merged.sort_values(["manager", "project", "scenario"]).reset_index(drop=True)
+
+
+def direction_consistency(vs_ctrl: pd.DataFrame, by_machine: pd.DataFrame) -> tuple[int, int]:
+    """Das comparações significativas no conjunto, quantas têm o mesmo sentido em todas as máquinas.
+
+    `vs_ctrl` vem de `compare_to_control` no conjunto e `by_machine`, do mesmo cálculo com
+    `group=("machine", "project", "scenario")`. Devolve `(mesmo sentido, significativas)`; é o
+    número da ameaça C1 (consistência entre blocos, não generalização).
+    """
+    keys = ["project", "scenario", "manager"]
+    if vs_ctrl.empty or by_machine.empty:
+        return 0, 0
+    sig = vs_ctrl.loc[vs_ctrl["reject"].astype(bool), [*keys, "speedup"]]
+    merged = by_machine[[*keys, "speedup"]].merge(sig, on=keys, suffixes=("", "_all"))
+    same_side = (merged["speedup"] > 1) == (merged["speedup_all"] > 1)
+    per_comparison = same_side.groupby([merged[k] for k in keys], observed=True).all()
+    return int(per_comparison.sum()), int(len(sig))

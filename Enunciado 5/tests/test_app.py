@@ -2,6 +2,7 @@
 
 import sys
 
+import pandas as pd
 import plotly.graph_objects as go
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -40,7 +41,7 @@ def test_dashboard_renders_all_tabs_without_errors():
     at.run()
     assert not at.exception
     # `at.tabs` traz também as abas aninhadas, intercaladas (a de Adoção tem "Valores
-    # absolutos" e "Participação (%)" dentro dela). As 5 de primeiro nível têm de estar
+    # absolutos" e "Participação (%)" dentro dela). As 6 de primeiro nível têm de estar
     # todas presentes e na ordem certa entre si.
     tab_labels = [t.label for t in at.tabs]
     assert set(app.TABS) <= set(tab_labels)
@@ -151,3 +152,25 @@ def test_adoption_share_leaves_npm_out():
 def test_xrange_collapses_equal_ends():
     assert app._xrange(0.41, 0.44) == "cerca de 0,4×"
     assert app._xrange(1.2, 3.4) == "1,2×–3,4×"
+
+
+def test_presentation_tab_comes_first_and_shows_the_talk_numbers():
+    assert app.TABS[0] == "Apresentação"
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120).run()
+    assert not at.exception
+    labels = [m.label for m in at.metric]
+    for esperado in ("Usam Node.js", "Instalações medidas", "Mais rápido por célula",
+                     "Promessas acima do medido"):
+        assert esperado in labels
+
+
+def test_direction_consistency_counts_only_significant_comparisons():
+    vs = pd.DataFrame({
+        "project": ["p", "p", "p"], "scenario": ["ci"] * 3, "manager": ["a", "b", "c"],
+        "speedup": [2.0, 0.5, 1.1], "reject": [True, True, False],
+    })
+    by_machine = pd.DataFrame({
+        "machine": ["m1", "m2"] * 3, "project": ["p"] * 6, "scenario": ["ci"] * 6,
+        "manager": ["a", "a", "b", "b", "c", "c"], "speedup": [1.5, 3.0, 0.8, 1.2, 0.9, 1.3],
+    })
+    assert stats.direction_consistency(vs, by_machine) == (1, 2)

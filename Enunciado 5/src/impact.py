@@ -34,6 +34,20 @@ DEFAULT_DEV_PROJECTS = 10
 DEFAULT_SCENARIO_CI = "ci"
 DEFAULT_PROJECT = "next-app"
 
+# Gerenciadores cujo `node_modules` é feito de hard links para o store global: o pnpm sempre, e o
+# Bun, cujo backend padrão no Windows é `hardlink`. Projetos com as mesmas versões apontam para os
+# mesmos inodes, então os bytes do projeto não se repetem de um projeto para o outro. Os dados
+# confirmam: nesses dois, `cache_mb` fica perto de zero, porque o que está no store já foi contado
+# no projeto (docs/schema.md, "Disco").
+HARDLINK_MANAGERS = frozenset({"pnpm", "bun"})
+
+# Os dois extremos do compartilhamento entre projetos na mesma máquina.
+DISK_SHARING: dict[str, str] = {
+    "same": "Mesmas versões dos pacotes (máximo compartilhamento)",
+    "distinct": "Versões todas diferentes (nenhum compartilhamento)",
+}
+DEFAULT_DISK_SHARING = "same"
+
 
 def ci_impact_table(
     df: pd.DataFrame,
@@ -83,18 +97,36 @@ def ci_impact_table(
     return pd.DataFrame(rows).sort_values("median_s").reset_index(drop=True)
 
 
+def disk_impact_total_mb(manager: str, disk_mb: float, cache_mb: float, n_projects: int,
+                         sharing: str = DEFAULT_DISK_SHARING) -> float:
+    """Pegada (MB) de `n_projects` projetos iguais no mesmo volume, para um gerenciador.
+
+    - `same`: os projetos usam as mesmas versões. O cache/store é um só; quem copia os pacotes
+      para o projeto (npm, Yarn) repete `disk_mb` em cada projeto, e quem usa hard link (pnpm,
+      Bun) não repete, porque os arquivos do projeto são os mesmos inodes do store.
+    - `distinct`: nenhuma versão em comum. Cada projeto traz o próprio conteúdo para o projeto e
+      para o cache, então tudo se multiplica por N.
+    """
+    if sharing not in DISK_SHARING:
+        raise ValueError(f"sharing deve ser um de {list(DISK_SHARING)}")
+    if sharing == "distinct":
+        return (disk_mb + cache_mb) * n_projects
+    copies = 1 if manager in HARDLINK_MANAGERS else n_projects
+    return disk_mb * copies + cache_mb
+
+
 def disk_impact_table(
     df: pd.DataFrame,
     project: str = DEFAULT_PROJECT,
     scenario: str = DEFAULT_SCENARIO_CI,
     n_projects: int = DEFAULT_DEV_PROJECTS,
+    sharing: str = DEFAULT_DISK_SHARING,
     control: str = CONTROL,
 ) -> pd.DataFrame:
     """Estima o espaço em disco na máquina de desenvolvimento para `n_projects` projetos.
 
-    Premissa conservadora: `disk_mb` (artefatos em cada pasta de projeto) multiplica por
-    `n_projects`, enquanto `cache_mb` (store/cache do gerenciador) é contado uma vez como cache
-    compartilhado no mesmo disco.
+    Usa as medianas de `disk_mb` e `cache_mb` no `(project, scenario)` e a regra de
+    `disk_impact_total_mb` para o compartilhamento escolhido.
     """
     sub = stats.valid_runs(df[(df["project"] == project) & (df["scenario"] == scenario)])
     if sub.empty:
@@ -104,22 +136,24 @@ def disk_impact_table(
     if control not in med.index:
         return pd.DataFrame()
 
-    ctrl_total_gb = (
-        float(med.loc[control, "disk_mb"]) * n_projects + float(med.loc[control, "cache_mb"])
-    ) / 1024.0
+    def total_gb(manager: str) -> float:
+        row = med.loc[manager]
+        return disk_impact_total_mb(manager, float(row["disk_mb"]), float(row["cache_mb"]),
+                                    n_projects, sharing) / 1024.0
+
+    ctrl_total_gb = total_gb(control)
     rows = []
     for manager in [m for m in MANAGERS if m in med.index]:
-        disk_mb = float(med.loc[manager, "disk_mb"])
-        cache_mb = float(med.loc[manager, "cache_mb"])
-        total_gb = (disk_mb * n_projects + cache_mb) / 1024.0
+        total = total_gb(manager)
         rows.append(
             {
                 "manager": manager,
                 "label": MANAGERS[manager]["label"],
-                "project_mb": disk_mb,
-                "cache_mb": cache_mb,
-                "total_gb": total_gb,
-                "saved_gb_vs_ctrl": ctrl_total_gb - total_gb,
+                "project_mb": float(med.loc[manager, "disk_mb"]),
+                "cache_mb": float(med.loc[manager, "cache_mb"]),
+                "hardlink": manager in HARDLINK_MANAGERS,
+                "total_gb": total,
+                "saved_gb_vs_ctrl": ctrl_total_gb - total,
             }
         )
     return pd.DataFrame(rows).sort_values("total_gb").reset_index(drop=True)
