@@ -1002,6 +1002,31 @@ SEVEN_CATEGORIES = (
 )
 
 
+GQM_GOAL = (
+    ("Analisar", "os 6 gerenciadores de pacotes do Node: npm, pnpm, Bun, Yarn Classic, Yarn Berry "
+                 "node-modules e Yarn Berry PnP"),
+    ("Com o propósito de", "caracterizar e comparar"),
+    ("Com respeito a", "tempo de instalação, CPU e memória, pegada em disco e validade da instalação"),
+    ("Do ponto de vista de", "quem desenvolve e quem mantém pipelines de CI"),
+    ("No contexto de", "3 projetos Node reais (API Express, React + Vite, Next.js), 4 cenários de "
+                       "instalação, 3 máquinas Windows 11 e registry local isolando a rede"),
+)
+
+GQM_QUESTIONS = (
+    ("Q1", "Quanto tempo cada gerenciador leva para instalar, em cada cenário?",
+     "wall_s (mediana e IQR por célula)", "razão", "RQ1"),
+    ("Q2", "Qual o ganho (ou perda) em relação ao npm?",
+     "speedup = mediana(npm) / mediana(gerenciador); δ de Cliff", "razão / ordinal", "RQ1, RQ2, RQ3"),
+    ("Q3", "Quanto custa em CPU e memória?", "cpu_s, peak_rss_mb", "razão", "RQ1, RQ2"),
+    ("Q4", "Quanto ocupa em disco?", "disk_mb + cache_mb (pegada total), n_files", "razão", "RQ1, RQ2"),
+    ("Q5", "A instalação funciona de fato?", "build_ok (proporção), exit_code", "nominal", "RQ1, RQ2"),
+    ("Q6", "O cenário muda o ranking?", "wall_s por cenário (a frio, CI, cache quente, reinstalação)",
+     "razão × nominal", "RQ1"),
+    ("Q7", "A adoção acompanha o desempenho?", "downloads semanais (API do npm) × speedup medido",
+     "razão", "RQ4"),
+)
+
+
 def _pct(v: float) -> str:
     return f"{v:.1%}".replace(".", ",")
 
@@ -1021,6 +1046,18 @@ def render_tab_presentation(df: pd.DataFrame) -> None:
 
     # ------------------------------------------------------------ 1. software e coleta
     st.markdown("### 1 · O software e como medimos")
+    st.markdown("#### O problema")
+    st.markdown(
+        "Todo projeto JavaScript começa com `npm install`, repetido a cada troca de *branch* na "
+        "máquina de quem desenvolve e em **todo job de CI**: é a primeira etapa do *lead time* de "
+        "qualquer entrega. Hoje há pelo menos **seis formas** de fazer isso, e os fabricantes competem "
+        "em velocidade: o **pnpm** anuncia de **3× a 120×** o desempenho do npm e o **Bun**, "
+        "**\"até 25× mais rápido\"**. Só que esses números são medidos **em Linux**, pelos próprios "
+        "interessados, em projetos que não são os seus, e não dizem nada sobre o **Windows**, onde "
+        "cada um dos milhares de arquivos criados passa pelo NTFS e pelo antivírus. "
+        "**Este estudo mede de forma independente, no Windows 11, quanto tempo e quanto disco cada "
+        "gerenciador gasta em projetos reais.**"
+    )
     n_machines = df["machine"].nunique()
     n_fail = int(((df["exit_code"] != 0) | ~df["build_ok"].astype(bool)).sum())
     c = st.columns(4)
@@ -1053,6 +1090,18 @@ def render_tab_presentation(df: pd.DataFrame) -> None:
         "RQ4: adoção × desempenho. Hipóteses bicaudais sobre a mediana, α = 0,05: Wilcoxon "
         "pareado + Holm, Friedman, δ de Cliff e speedup com IC 95% por bootstrap."
     )
+    st.markdown("#### GQM (template de Basili)")
+    st.dataframe(pd.DataFrame(GQM_GOAL, columns=["Objetivo", ""]), width="stretch", hide_index=True)
+    st.dataframe(
+        pd.DataFrame(GQM_QUESTIONS, columns=["Q", "Pergunta", "Métrica", "Escala", "Responde"]),
+        width="stretch", hide_index=True,
+        column_config={"Q": st.column_config.TextColumn(width="small"),
+                       "Pergunta": st.column_config.TextColumn(width="large"),
+                       "Métrica": st.column_config.TextColumn(width="large")},
+    )
+    st.caption("Entidade medida: o **processo** de instalação (um recurso, o gerenciador, agindo sobre "
+               "um produto, o projeto). As métricas brutas são medidas diretas de atributos externos; "
+               "speedup, pegada total e taxa de build_ok são derivadas.")
     by_machine = stats.compare_to_control(df, metric="wall_s", group=("machine", "project", "scenario"))
     same, n_sig = stats.direction_consistency(vs_ctrl, by_machine)
     c = st.columns(3)
