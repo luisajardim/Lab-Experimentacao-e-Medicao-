@@ -41,7 +41,7 @@ def test_dashboard_renders_all_tabs_without_errors():
     at.run()
     assert not at.exception
     # `at.tabs` traz também as abas aninhadas, intercaladas (a de Adoção tem "Valores
-    # absolutos" e "Participação (%)" dentro dela). As 6 de primeiro nível têm de estar
+    # absolutos" e "Participação (%)" dentro dela). As 7 de primeiro nível têm de estar
     # todas presentes e na ordem certa entre si.
     tab_labels = [t.label for t in at.tabs]
     assert set(app.TABS) <= set(tab_labels)
@@ -154,8 +154,8 @@ def test_xrange_collapses_equal_ends():
     assert app._xrange(1.2, 3.4) == "1,2×–3,4×"
 
 
-def test_presentation_tab_comes_first_and_shows_the_talk_numbers():
-    assert app.TABS[0] == "Apresentação"
+def test_dashboard_first_presentation_last_and_talk_numbers():
+    assert app.TABS[0] == "Dashboard" and app.TABS[-1] == "Apresentação"
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120).run()
     assert not at.exception
     labels = [m.label for m in at.metric]

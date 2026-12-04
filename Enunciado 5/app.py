@@ -1,7 +1,7 @@
 """Dashboard Streamlit do Lab05 — Experimento em Software Real (npm × pnpm × Yarn × Bun).
 
-Abas: Apresentação (o estudo em 10 minutos, na ordem das falas) · Todos × npm · Yarn × Yarn ·
-Adoção × desempenho · Impacto · Método & Links.
+Abas: Dashboard (gráficos principais) · Todos × npm · Yarn × Yarn · Adoção × desempenho · Impacto ·
+Método & Links · Apresentação (o estudo em 10 minutos, na ordem das falas).
 Lê o dataset congelado pela validação (`data/processed/runs_all.csv`, T13). Sem ele, junta a coleta
 em `data/raw/<maquina>/runs.csv` via `schema.load_runs()`, que deixa de fora o piloto e o
 sintético. Enquanto ela não existe, mostra o piloto (ou, sem piloto, o CSV sintético) com aviso
@@ -40,12 +40,13 @@ from config import (  # noqa: E402
 from schema import load_dataset, load_runs  # noqa: E402
 
 TABS = (
-    "Apresentação",
+    "Dashboard",
     "Todos × npm",
     "Yarn × Yarn",
     "Adoção × desempenho",
     "Impacto",
     "Método & Links",
+    "Apresentação",
 )
 
 
@@ -1104,6 +1105,69 @@ def render_tab_presentation(df: pd.DataFrame) -> None:
     )
 
 
+def render_tab_dashboard(df: pd.DataFrame) -> None:
+    """Aba 0: só os gráficos principais, com os resultados em destaque."""
+    vs_ctrl = stats.compare_to_control(df, metric="wall_s")
+    if vs_ctrl.empty:
+        st.info("Sem comparações contra o npm nos dados carregados.")
+        return
+    winners = stats.fastest_by_cell(df, list(MANAGERS))["manager"].value_counts()
+    claims = stats.compare_claims(vs_ctrl)
+    pnpm = vs_ctrl[vs_ctrl["manager"] == "pnpm"]
+    pnpm_wins = int((pnpm["reject"] & (pnpm["speedup"] > 1)).sum())
+    geo = adoption.overall_speedup(df).set_index("manager")["speedup_geo"]
+
+    c = st.columns(4)
+    c[0].metric("Mais rápido por célula", f"{_label(winners.index[0])}: {winners.iloc[0]} de {int(winners.sum())}",
+                delta=" · ".join(f"{_label(m)} {n}" for m, n in winners.iloc[1:].items()) or None,
+                delta_color="off")
+    c[1].metric("pnpm nunca perde do npm", f"{pnpm_wins} de {len(pnpm)} células",
+                delta=f"média geométrica {_num(geo.get('pnpm', float('nan')), 2)}×", delta_color="off")
+    if not claims.empty:
+        below = int((claims["status"] == "Abaixo do anunciado").sum())
+        c[2].metric("Promessas acima do medido", f"{below} de {len(claims)}",
+                    delta="benchmarks Linux × Windows 11", delta_color="off")
+    ci = impact.ci_impact_table(df)
+    if not ci.empty:
+        best = ci.iloc[0]
+        c[3].metric(f"CI no Next.js: {best['label']}", f"−{_num(best['saved_hours_month'], 2)} h/mês",
+                    delta=f"{impact.DEFAULT_RUNS_PER_DAY} builds/dia contra o npm", delta_color="off")
+
+    st.markdown("#### Speedup contra o npm (acima de 1× = mais rápido)")
+    st.plotly_chart(figures.fig_speedup_vs_control(vs_ctrl, log_y=True), width="stretch",
+                    key="dash_speedup")
+    st.caption("Marcador cheio = significativo depois do Holm; barras = IC 95% por bootstrap. "
+               "Passe o mouse para ver medianas e p-valores; clique na legenda para isolar um gerenciador.")
+
+    col_a, col_b = st.columns(2)
+    with col_a:
+        st.markdown("#### Promessas dos fabricantes × medido")
+        if not claims.empty:
+            st.plotly_chart(figures.fig_claims_vs_measured(claims), width="stretch", key="dash_claims")
+    with col_b:
+        st.markdown("#### Disco: projeto + cache (cenário CI)")
+        st.plotly_chart(figures.fig_footprint(df, scenario="ci", title=""), width="stretch",
+                        key="dash_footprint")
+
+    st.markdown("#### Impacto em CI")
+    col_p, col_s, col_r = st.columns(3)
+    project = col_p.selectbox("Projeto", list(PROJECTS), index=list(PROJECTS).index(impact.DEFAULT_PROJECT),
+                              format_func=lambda p: PROJECTS[p]["label"], key="dash_project")
+    runs_day = col_s.slider("Builds por dia útil", 5, 200, impact.DEFAULT_RUNS_PER_DAY, step=5,
+                            key="dash_runs")
+    runner = col_r.selectbox("Runner", list(impact.RUNNER_RATES_USD_PER_MIN),
+                             format_func=lambda k: impact.RUNNER_RATES_USD_PER_MIN[k][0], key="dash_runner")
+    ci_sel = impact.ci_impact_table(df, project=project, runs_per_day=int(runs_day),
+                                    days_per_month=impact.DEFAULT_WORKDAYS_PER_MONTH,
+                                    rate_per_min_usd=impact.RUNNER_RATES_USD_PER_MIN[runner][1])
+    if not ci_sel.empty:
+        st.plotly_chart(figures.fig_impact_ci(ci_sel), width="stretch", key="dash_impact")
+    st.success(
+        "**Para quem decide:** CI sem mexer no build → **pnpm**. Projeto grande que aceita PnP → "
+        "**Yarn Berry PnP**. Disco → **pnpm** ou **Bun**. Antes de trocar → **ligar o cache do CI**."
+    )
+
+
 def render_tab_method() -> None:
     """Aba 5: Método, protocolo e links de referência."""
     st.subheader("Método e Desenho Experimental")
@@ -1129,9 +1193,9 @@ def main() -> None:
     df, source_kind = get_runs()
     render_header(df, source_kind)
 
-    tab0, tab1, tab2, tab3, tab4, tab5 = st.tabs(list(TABS))
+    tab0, tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(list(TABS))
     with tab0:
-        render_tab_presentation(df)
+        render_tab_dashboard(df)
     with tab1:
         render_tab_vs_npm(df)
     with tab2:
@@ -1142,6 +1206,8 @@ def main() -> None:
         render_tab_impact(df)
     with tab5:
         render_tab_method()
+    with tab6:
+        render_tab_presentation(df)
 
 
 if __name__ == "__main__":

@@ -5,8 +5,8 @@
 como medimos, Luísa apresenta a pergunta, o método e o que o desenho permite afirmar, e Pedro fecha com os
 resultados e o impacto. O professor pode perguntar qualquer parte a qualquer um.
 
-**Antes de começar:** app aberto na aba **Apresentação** (um bloco por fala, com os números de cada uma), tela
-cheia, artigo aberto em outra aba. As outras abas ficam para os detalhes que cada fala indica.
+**Antes de começar:** app aberto na aba **Dashboard** (gráficos principais; a última aba, **Apresentação**, traz
+os números de cada fala), tela cheia, artigo aberto em outra aba. As outras abas ficam para os detalhes que cada fala indica.
 
 ---
 
@@ -19,9 +19,7 @@ cheia, artigo aberto em outra aba. As outras abas ficam para os detalhes que cad
 >
 > É software **real, em operação e de alto impacto**. O Node.js é a tecnologia web mais usada do mundo, por
 > **48,7%** dos desenvolvedores no Stack Overflow Survey 2025, e o npm aparece em **56,8%**, atrás só do Docker.
-> Comparamos **seis tratamentos**: o npm, que é o controle, o pnpm, o Bun e três modos do Yarn. Cinco deles tiveram
-> release nas últimas oito semanas. O Yarn Classic está em manutenção desde 2024 e, mesmo assim, é o segundo mais
-> usado.
+> Comparamos **seis tratamentos**: o npm, que é o controle, o pnpm, o Bun e três modos do Yarn.
 >
 > *(mostrar a tabela de variáveis ou a aba Método)* Medimos no **Windows 11**, em **três máquinas**, uma de cada
 > integrante, e cada máquina é um **bloco**. Para não sujar o Windows de ninguém, montamos um **ambiente portátil**:
@@ -31,8 +29,7 @@ cheia, artigo aberto em outra aba. As outras abas ficam para os detalhes que cad
 > células.
 >
 > Cada máquina rodou **6 gerenciadores × 4 cenários × 3 projetos × 10 repetições**, com o 10 vindo de uma análise
-> de poder sobre o piloto, e a ordem sorteada a cada repetição. Foram **2.166 instalações, sem nenhuma falha**, de 4 a
-> 5 horas e meia por máquina. Um validador junta tudo, confere o desenho e congela os dados com um hash. **Nenhuma
+> de poder sobre o piloto, e a ordem sorteada a cada repetição. Foram **2.166 instalações, sem nenhuma falha**. Um validador junta tudo, confere o desenho e congela os dados com um hash. **Nenhuma
 > medição foi apagada**: os picos ficam e são registrados.
 >
 > Duas coisas que o próprio estudo ensinou. No piloto, o **pnpm ignorou em silêncio** a nossa configuração e não
@@ -41,10 +38,9 @@ cheia, artigo aberto em outra aba. As outras abas ficam para os detalhes que cad
 > contra o **registry público**: o **ranking não mudou**, mas, no cenário a frio, o Verdaccio era um gargalo, então
 > lá a vantagem de quem baixa em paralelo está **subestimada**.
 >
-> Por fim, o que veio dos labs anteriores: do **Lab01**, a coleta por API e o Kanban; do **Lab02**, o desenho com
-> tratamentos, sorteio e repetição; do **Lab03**, o lead time do DORA, que usamos para traduzir o impacto; e do
-> **Lab04**, a escolha do teste, a simulação de poder, o bootstrap e o dashboard publicado. Novo neste lab: o registry
-> local, a medição de CPU, memória e disco e o confronto com as promessas dos fabricantes.
+> Por fim, o que veio dos labs anteriores: a coleta por API e o Kanban (**Lab01**), o desenho com sorteio e
+> repetição (**Lab02**), o lead time do DORA (**Lab03**) e o teste, o poder e o dashboard (**Lab04**). Novo: o registry local, o disco
+> e as promessas dos fabricantes.
 >
 > A Luísa mostra agora como isso virou pergunta, hipótese e o que dá para afirmar.
 
@@ -59,8 +55,7 @@ cheia, artigo aberto em outra aba. As outras abas ficam para os detalhes que cad
 > cauda à direita, e média aqui engana. Por isso a análise é **não paramétrica**: **Wilcoxon pareado** com
 > correção de **Holm** na RQ1, **Friedman** com post-hoc na RQ2. E, junto de todo p-valor, duas coisas que
 > importam mais que ele: o **delta de Cliff**, que é tamanho de efeito, e o **speedup com intervalo de confiança
-> por bootstrap**. Porque na reinstalação uma diferença de décimos de segundo pode ser significativa sem ser
-> relevante — e é exatamente o caso.
+> por bootstrap**.
 >
 > *(mostrar a tabela das 7 categorias, no artigo)* Classificando a pesquisa: **aplicada**, porque entrega uma
 > recomendação para uma decisão concreta; **explicativa quanto ao efeito**, já que manipulamos a causa, mas
@@ -73,24 +68,21 @@ cheia, artigo aberto em outra aba. As outras abas ficam para os detalhes que cad
 > Windows"** — isso é **pseudorreplicação**. No nível que permitiria generalizar, **n é 3**, e com três medianas
 > nenhum teste chega a p menor que 0,25. Então os p-valores valem para **estas três máquinas**. O que dá confiança
 > é outra coisa: das **51 comparações significativas, 48 têm o mesmo sentido nas três máquinas**, com efeitos
-> grandes. Isso é **consistência, não generalização**. Nas outras ameaças: o Defender ficou ligado **de
-> propósito**, porque é o que todo mundo usa, e isso é metade do resultado; CPU e memória não sustentam conclusão
-> sobre o Bun; e isto é Windows, registry local e **nenhum monorepo** — justo onde o pnpm anuncia o maior ganho.
+> grandes. Isso é **consistência, não generalização**. E isto é Windows, com o Defender ligado de propósito, e **nenhum
+> monorepo**.
 >
 > Na **RQ4**, coletamos **21.680 dias-pacote** de downloads do registry, de 2015 a 2026. O pnpm é o mais rápido
-> entre os não-npm **e** o mais baixado, **+404%** no último ano; o Bun é o que mais cresce, **+691%**; o Yarn
-> Classic, o pior em CI, é o que menos cresce, **+50%**. Os dois sinais apontam para o mesmo lado — **e o estudo
+> entre os não-npm **e** o mais baixado, **+404%** no último ano; o Bun é o que mais cresce, **+691%**; Os dois sinais apontam para o mesmo lado — **e o estudo
 > para aí, de propósito**. São cinco pontos, e **download não é uso**: o npm tem **6,2%** dos downloads e é o mais
 > usado do mundo, com 56,8%, porque já vem com o Node. A RQ4 **descreve, não explica**.
 >
 > O Pedro mostra agora os números.
 
-## Pedro · resultados, promessas dos fabricantes e impacto (~3,5 min) · issue #124
+## Pedro · resultados, promessas dos fabricantes e impacto (~3 min) · issue #124
 
 > *(aba **Todos × npm** — gráfico de speedup)* O resultado principal contraria a pergunta padrão: **não existe
 > um gerenciador mais rápido em tudo**. Das 12 combinações de projeto e cenário, o **pnpm vence 6, o Bun vence 3
-> e o Yarn Berry PnP vence 3**; o npm não vence nenhuma, mas ainda ganha 12 das 60 comparações pareadas contra os
-> desafiantes. O único que **nunca perde para o npm** em nenhuma das 12 células é o **pnpm**, com média
+> e o Yarn Berry PnP vence 3**. O único que **nunca perde para o npm** em nenhuma das 12 células é o **pnpm**, com média
 > geométrica de **2,94×**.
 >
 > O cenário muda o ranking inteiro. O **Bun** dispara para **20× a 28×** na reinstalação (leva 20 a 30
@@ -99,24 +91,20 @@ cheia, artigo aberto em outra aba. As outras abas ficam para os detalhes que cad
 > soma dos três projetos, +59% que o npm), porém é o mais rápido nas três reinstalações (0,23 s), porque só
 > confere integridade e sai. O **Yarn Berry PnP** brilha no projeto grande: no Next.js com cache quente vai de
 > 20,3 s no npm para **1,68 s (12,1×)**, e em CI cai de 25,1 s para **8,36 s**, porque cria só **72 arquivos**
-> em vez de mais de 10 mil — no Windows, onde o Defender escaneia cada arquivo, isso faz toda a diferença. O
-> preço foi compatibilidade: os dois front-ends exigiram ajuste de *build*, aplicado aos seis tratamentos.
+> em vez de mais de 10 mil — no Windows, onde o Defender escaneia cada arquivo, isso faz toda a diferença. O preço: ajuste de *build*.
 >
 > *(voltar para **Todos × npm** — gráfico **Promessas × medido**)* Confrontando com o que os fabricantes
 > anunciam em Linux: **em 22 de 24 comparações, o intervalo de confiança de 95% medido no Windows 11 fica
 > abaixo do anunciado**. Só **uma confirma** (Bun na reinstalação da API Express: 28,4× contra ≈ 28×) e **uma supera** (pnpm
 > no Next.js com cache quente: 10,5× contra 6,4×–7,2×). Na API Express a frio e com cache quente, o Bun inverte
-> o sinal e perde do npm onde promete 13× e 21×. Ou seja: *benchmark* de fabricante em Linux não transfere
-> direto para Windows nem para projetos menores.
+> o sinal e perde do npm onde promete 13× e 21×.
 >
 > *(mostrar a aba **Todos × npm** — disco, e depois abrir a aba **Impacto**)* Em **disco**, a distância é ainda
 > maior que no tempo: no React + Vite, o Yarn Classic gasta **1.763 MB** contra **93 MB** do Bun e do pnpm
 > (**19×**), porque baixa binários nativos de todas as plataformas no cache. Traduzindo para **impacto prático**
 > num fluxo de **30 builds por dia** (660 por mês) no Next.js em CI: o PnP poupa **3,08 horas/mês** (−67%) e o
 > pnpm poupa **1,56 h/mês** sem mudar o *build*. Mas o maior ganho nem vem da troca de ferramenta: habilitar
-> **cache no CI** leva o pnpm de **16,65 s para 1,93 s** (poupa 2,70 h/mês). E em dez projetos do porte do
-> Next.js no disco do dev, com as mesmas versões, pnpm e Bun gastam **0,34 GB**, porque usam *hard links*, o
-> PnP **1,68 GB** e o Classic **4,95 GB**.
+> **cache no CI** leva o pnpm de **16,65 s para 1,93 s** (poupa 2,70 h/mês).
 >
 > Fechando: para CI sem mexer no *build* ou uso geral, **pnpm** é a escolha mais segura; se o projeto aceita PnP
 > e o gargalo é projeto grande no Windows, **Yarn Berry PnP** ganha em CI e em número de arquivos; em disco, **pnpm** ou **Bun**; e **ficar no npm** é
