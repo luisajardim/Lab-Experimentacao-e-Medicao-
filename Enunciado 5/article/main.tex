@@ -40,8 +40,8 @@
   scenarios and three Node projects on three Windows~11 machines, with a local registry removing
   network variation: 2.160 measured installations, all successful. There is no single fastest
   manager --- pnpm wins 6 of the 12 project-scenario cells, Bun 3 and Yarn Berry PnP 3 --- and the
-  scenario matters more than the tool. Of 24 vendor claims, 22 fall below the measured 95\%
-  confidence interval, and two reverse sign: Bun is slower than npm exactly where it advertises
+  scenario matters more than the tool. In 22 of 24 comparisons with vendor claims, the
+  measured 95\% confidence interval falls below the advertised value, and two reverse sign: Bun is slower than npm exactly where it advertises
   being 13 to 21 times faster. Disk footprint separates the managers more sharply than time, with
   Yarn Classic taking 19$\times$ more space than Bun. A historical download series shows adoption
   and measured speed pointing the same way, but downloads do not measure usage. Because repetitions
@@ -55,8 +55,8 @@
   cenários de instalação e três projetos Node, em três máquinas Windows~11, com um registry local
   retirando a rede da medição: 2.160 instalações medidas, todas bem-sucedidas. Não existe um
   gerenciador mais rápido --- o pnpm vence 6 das 12 células de projeto e cenário, o Bun 3 e o Yarn
-  Berry PnP 3 --- e o cenário pesa mais que a ferramenta. De 24 promessas dos fabricantes, 22
-  ficam abaixo do intervalo de confiança de 95\% medido, e duas invertem de sinal: o Bun é mais
+  Berry PnP 3 --- e o cenário pesa mais que a ferramenta. Em 22 de 24 comparações com as promessas dos
+  fabricantes, o intervalo de confiança de 95\% medido fica abaixo do anunciado, e duas invertem de sinal: o Bun é mais
   lento que o npm justamente onde anuncia ser 13 a 21 vezes mais rápido. A pegada em disco separa
   os gerenciadores mais do que o tempo, com o Yarn Classic ocupando 19$\times$ o espaço do Bun. A
   série histórica de downloads mostra adoção e velocidade apontando para o mesmo lado, mas
@@ -650,14 +650,15 @@ mensal em CI (redução de 67\%, ou US\$~1,85/mês em \textit{runners} Windows),
 no CI: com o pnpm no Next.js, sair de \texttt{ci} (16,65~s) para \texttt{warm-cache} (1,93~s) reduz
 as 660 execuções mensais de 3,05~h para 0,35~h (2,70~h poupadas apenas com política de cache).
 
-Na máquina de quem desenvolve, simulando dez projetos do porte do Next.js com dependências distintas
-(cálculo conservador multiplicando \texttt{disk\_mb} por dez e somando um cache compartilhado), o
-Yarn Berry PnP ocupa 1,68~GB contra 3,47~GB do npm, 3,38~GB do pnpm e do Bun, 3,75~GB do Yarn Berry
-\textit{node-modules} e 4,95~GB do Yarn Classic (3,27~GB a mais que o PnP). Em dez projetos do porte
-do React + Vite, o cache do Yarn Classic sozinho mantém o total em 2,54~GB contra 0,87--0,94~GB
-entre PnP, pnpm, Bun e npm. Quando os projetos compartilham exatamente as mesmas versões de
-pacotes no mesmo volume NTFS, os \textit{hard links} do pnpm e os arquivos compactados do Berry
-reduzem ainda mais essa pegada.
+Na máquina de quem desenvolve, a pegada de dez projetos do porte do Next.js depende de quanto
+eles compartilham. Se usam as mesmas versões, o cache é um só: o npm e o Yarn copiam os pacotes
+para cada projeto, enquanto o \texttt{node\_modules} do pnpm e do Bun é feito de \textit{hard links}
+para o \textit{store} e não se repete. Nesse extremo, pnpm e Bun ocupam 0,34~GB, contra 1,68~GB do
+Yarn Berry PnP, 3,47~GB do npm, 3,75~GB do Yarn Berry \textit{node-modules} e 4,95~GB do Yarn
+Classic. Se nenhuma versão coincide, projeto e cache se multiplicam por dez em todos: pnpm e Bun
+ficam em 3,4~GB, o npm em 4,3~GB, o PnP em 5,0~GB e o Yarn Classic em 19,1~GB. Nos dois extremos,
+pnpm e Bun ocupam menos e o Yarn Classic, mais; o PnP economiza arquivos, mas não a pegada
+total, que já num projeto só é maior que a do npm (515 contra 438~MB).
 
 \textbf{O que não dá para afirmar.} Primeiro, o experimento mediu Windows~11 local, não
 \textit{runners} Linux de CI, onde o custo de NTFS e Defender não existe e os ganhos em segundos
